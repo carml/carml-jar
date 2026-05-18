@@ -14,7 +14,6 @@ import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -64,13 +63,13 @@ class JenaOutputHandlerTest {
   private final PrintStream originalOut = System.out;
 
   @BeforeEach
-  public void beforeEach() {
+  void beforeEach() {
     outContent = new ByteArrayOutputStream();
     System.setOut(new PrintStream(outContent));
   }
 
   @AfterEach
-  public void afterEach() {
+  void afterEach() {
     System.setOut(originalOut);
   }
 
@@ -106,7 +105,7 @@ class JenaOutputHandlerTest {
     // but the exact whitespace / blank-node label depends on Jena version. We assert the structural
     // shape "[ a <ws> [] <ws> ]" via a regex instead of hardcoded spaces. Primary correctness is
     // verified by the round-trip isomorphism tests below.
-    var inlineBnodeTriplePattern = Pattern.compile("\\[\\s+a\\s+\\[\\]\\s*\\]", Pattern.DOTALL);
+    var inlineBnodeTriplePattern = Pattern.compile("\\[\\s+a\\s+\\[]\\s*]", Pattern.DOTALL);
     var matcher = inlineBnodeTriplePattern.matcher(outContent.toString());
     var matchCount = 0;
     while (matcher.find()) {
@@ -214,8 +213,8 @@ class JenaOutputHandlerTest {
     var serializer = mock(RdfSerializer.class);
     var provider = mock(RdfSerializerProvider.class);
     var namespaces = Map.of("ex", "https://example.com/");
-    when(provider.supports(eq("ttl"), eq(SerializerMode.STREAMING))).thenReturn(true);
-    when(provider.createSerializer(eq("ttl"), eq(SerializerMode.STREAMING))).thenReturn(serializer);
+    when(provider.supports("ttl", SerializerMode.STREAMING)).thenReturn(true);
+    when(provider.createSerializer("ttl", SerializerMode.STREAMING)).thenReturn(serializer);
     when(provider.priority()).thenReturn(42);
     var factory = RdfSerializerFactory.of(List.of(provider));
     var handler = new JenaOutputHandler(factory);
@@ -226,7 +225,7 @@ class JenaOutputHandlerTest {
     assertThat(nrOfStatements, is(3L));
     var inOrder = inOrder(serializer);
     inOrder.verify(serializer)
-        .start(eq(System.out), eq(namespaces));
+        .start(System.out, namespaces);
     inOrder.verify(serializer, times(3))
         .write(any());
     inOrder.verify(serializer)
@@ -430,7 +429,7 @@ class JenaOutputHandlerTest {
 
     // Then the handler went through the injected factory (not a default-constructed one).
     assertThat(nrOfStatements, is(2L));
-    verify(factory).createSerializer(eq(nt.name()), eq(SerializerMode.STREAMING));
+    verify(factory).createSerializer(nt.name(), eq(SerializerMode.STREAMING));
   }
 
   // ---- Empty-Flux handling (Task 7.10): both modes must return 0 and not throw ----
@@ -448,12 +447,6 @@ class JenaOutputHandlerTest {
     var nrOfStatements = jenaOutputHandler.outputStreaming(Flux.empty(), nt.name(), Map.of(), System.out);
 
     assertThat(nrOfStatements, is(0L));
-  }
-
-  @Test
-  void constructorWithoutFactory_usesDefaultFactory() {
-    var handler = new JenaOutputHandler();
-    assertSame(handler.getClass(), JenaOutputHandler.class);
   }
 
   private static Flux<Statement> generateStatementsFor(String id, int amount) {

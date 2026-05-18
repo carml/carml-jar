@@ -14,9 +14,7 @@ import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -62,13 +60,13 @@ class Rdf4jOutputHandlerTest {
   private final PrintStream originalOut = System.out;
 
   @BeforeEach
-  public void beforeEach() {
+  void beforeEach() {
     outContent = new ByteArrayOutputStream();
     System.setOut(new PrintStream(outContent));
   }
 
   @AfterEach
-  public void afterEach() {
+  void afterEach() {
     System.setOut(originalOut);
   }
 
@@ -201,7 +199,7 @@ class Rdf4jOutputHandlerTest {
 
     // Then the handler went through the injected factory (not a default-constructed one).
     assertThat(nrOfStatements, is(2L));
-    verify(factory).createSerializer(eq(nt.name()), eq(SerializerMode.STREAMING));
+    verify(factory).createSerializer(nt.name(), SerializerMode.STREAMING);
   }
 
   @Test
@@ -210,8 +208,8 @@ class Rdf4jOutputHandlerTest {
     var serializer = mock(RdfSerializer.class);
     var provider = mock(RdfSerializerProvider.class);
     var namespaces = Map.of("ex", "https://example.com/");
-    when(provider.supports(eq("ttl"), eq(SerializerMode.STREAMING))).thenReturn(true);
-    when(provider.createSerializer(eq("ttl"), eq(SerializerMode.STREAMING))).thenReturn(serializer);
+    when(provider.supports("ttl", SerializerMode.STREAMING)).thenReturn(true);
+    when(provider.createSerializer("ttl", SerializerMode.STREAMING)).thenReturn(serializer);
     when(provider.priority()).thenReturn(42);
     var factory = RdfSerializerFactory.of(List.of(provider));
     var handler = new Rdf4jOutputHandler(factory);
@@ -222,7 +220,7 @@ class Rdf4jOutputHandlerTest {
     assertThat(nrOfStatements, is(3L));
     var inOrder = inOrder(serializer);
     inOrder.verify(serializer)
-        .start(eq(System.out), eq(namespaces));
+        .start(System.out, namespaces);
     inOrder.verify(serializer, times(3))
         .write(any());
     inOrder.verify(serializer)
@@ -389,13 +387,6 @@ class Rdf4jOutputHandlerTest {
     var nrOfStatements = rdf4jOutputHandler.outputStreaming(Flux.empty(), nt.name(), Map.of(), System.out);
 
     assertThat(nrOfStatements, is(0L));
-  }
-
-  @Test
-  void constructorWithoutFactory_usesDefaultFactory() {
-    var handler = new Rdf4jOutputHandler();
-    // Default constructor yields a non-null handler usable against standard formats.
-    assertSame(handler.getClass(), Rdf4jOutputHandler.class);
   }
 
   private static Flux<Statement> generateStatementsFor(String id, int amount) {
