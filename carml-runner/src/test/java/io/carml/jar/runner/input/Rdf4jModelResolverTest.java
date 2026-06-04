@@ -3,9 +3,7 @@ package io.carml.jar.runner.input;
 import static io.carml.jar.runner.TestApplication.getTestSourcePath;
 import static io.carml.jar.runner.format.RdfFormat.nq;
 import static io.carml.jar.runner.format.RdfFormat.ttl;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.jar.runner.CarmlJarException;
@@ -29,7 +27,7 @@ class Rdf4jModelResolverTest {
     var model = rdf4jModelLoader.loadModel(paths, ttl);
 
     // Then
-    assertThat(model.size(), is(8));
+    assertThat(model).hasSize(8);
   }
 
   @Test
@@ -41,7 +39,7 @@ class Rdf4jModelResolverTest {
     var model = rdf4jModelLoader.loadModel(paths, null);
 
     // Then
-    assertThat(model.size(), is(8));
+    assertThat(model).hasSize(8);
   }
 
   @Test
@@ -55,7 +53,7 @@ class Rdf4jModelResolverTest {
 
     // Then
     var expectedMsg = String.format("Could not determine mapping format by file extension for path '%s'", path);
-    assertThat(carmlJarException.getMessage(), is(expectedMsg));
+    assertThat(carmlJarException.getMessage()).isEqualTo(expectedMsg);
   }
 
   @Test
@@ -67,7 +65,7 @@ class Rdf4jModelResolverTest {
     var model = rdf4jModelLoader.loadModel(paths, ttl);
 
     // Then
-    assertThat(model.size(), is(16));
+    assertThat(model).hasSize(16);
   }
 
   @Test
@@ -79,7 +77,7 @@ class Rdf4jModelResolverTest {
     var model = rdf4jModelLoader.loadModel(paths, null);
 
     // Then
-    assertThat(model.size(), is(24));
+    assertThat(model).hasSize(24);
   }
 
   @Test
@@ -91,7 +89,7 @@ class Rdf4jModelResolverTest {
     var carmlJarException = assertThrows(CarmlJarException.class, () -> rdf4jModelLoader.loadModel(paths, nq));
 
     // Then
-    assertThat(carmlJarException.getMessage(), startsWith("Exception occurred while parsing"));
+    assertThat(carmlJarException.getMessage()).startsWith("Exception occurred while parsing");
   }
 
   @Test
@@ -103,6 +101,6 @@ class Rdf4jModelResolverTest {
     var carmlJarException = assertThrows(CarmlJarException.class, () -> rdf4jModelLoader.loadModel(paths, nq));
 
     // Then
-    assertThat(carmlJarException.getMessage(), startsWith("Exception occurred while parsing"));
+    assertThat(carmlJarException.getMessage()).startsWith("Exception occurred while parsing");
   }
 }

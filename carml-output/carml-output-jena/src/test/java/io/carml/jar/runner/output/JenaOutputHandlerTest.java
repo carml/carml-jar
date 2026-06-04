@@ -9,13 +9,10 @@ import static io.carml.jar.runner.format.RdfFormat.trigs;
 import static io.carml.jar.runner.format.RdfFormat.trix;
 import static io.carml.jar.runner.format.RdfFormat.ttl;
 import static io.carml.jar.runner.format.RdfFormat.ttls;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Statements.statement;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -82,8 +79,8 @@ class JenaOutputHandlerTest {
     var nrOfStatements = jenaOutputHandler.outputPretty(statementFlux, nq.name(), Map.of(), System.out);
 
     // Then
-    assertThat(nrOfStatements, is(5L));
-    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue()), is(5));
+    assertThat(nrOfStatements).isEqualTo(5L);
+    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue())).isEqualTo(5);
   }
 
   @Test
@@ -96,10 +93,10 @@ class JenaOutputHandlerTest {
     var nrOfStatements = jenaOutputHandler.outputPretty(statementFlux, ttl.name(), namespaces, System.out);
 
     // Then
-    assertThat(nrOfStatements, is(4L));
+    assertThat(nrOfStatements).isEqualTo(4L);
 
     var namespaceDeclaration = "@prefix ex: <https://example.com/> .";
-    assertThat(StringUtils.countMatches(outContent.toString(), namespaceDeclaration), is(1));
+    assertThat(StringUtils.countMatches(outContent.toString(), namespaceDeclaration)).isEqualTo(1);
 
     // Structural check: Jena Turtle pretty output inlines both blank-node subject and object as "[]"
     // but the exact whitespace / blank-node label depends on Jena version. We assert the structural
@@ -111,7 +108,7 @@ class JenaOutputHandlerTest {
     while (matcher.find()) {
       matchCount++;
     }
-    assertThat(matchCount, is(4));
+    assertThat(matchCount).isEqualTo(4);
   }
 
   @Test
@@ -120,8 +117,8 @@ class JenaOutputHandlerTest {
 
     var nrOfStatements = jenaOutputHandler.outputStreaming(statementFlux, nt.name(), Map.of(), System.out);
 
-    assertThat(nrOfStatements, is(5L));
-    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue()), is(5));
+    assertThat(nrOfStatements).isEqualTo(5L);
+    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue())).isEqualTo(5);
   }
 
   @Test
@@ -133,8 +130,8 @@ class JenaOutputHandlerTest {
     var nrOfStatements = jenaOutputHandler.outputStreaming(statementFlux, nq.name(), Map.of(), System.out);
 
     // Then
-    assertThat(nrOfStatements, is(5L));
-    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue()), is(5));
+    assertThat(nrOfStatements).isEqualTo(5L);
+    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue())).isEqualTo(5);
   }
 
   @Test
@@ -147,9 +144,9 @@ class JenaOutputHandlerTest {
     var nrOfStatements = jenaOutputHandler.outputStreaming(statementFlux, ttl.name(), namespaces, System.out);
 
     // Then
-    assertThat(nrOfStatements, is(4L));
+    assertThat(nrOfStatements).isEqualTo(4L);
 
-    assertThat(StringUtils.countMatches(outContent.toString(), "@prefix ex: <https://example.com/> ."), is(1));
+    assertThat(StringUtils.countMatches(outContent.toString(), "@prefix ex: <https://example.com/> .")).isEqualTo(1);
 
     // Structural check: Jena streaming TTL emits one "_:<label> a _:<label> ." line per statement.
     // Blank-node labels and exact inter-token whitespace depend on the Jena version (e.g. "_:b0"
@@ -161,7 +158,7 @@ class JenaOutputHandlerTest {
     while (matcher.find()) {
       matchCount++;
     }
-    assertThat(matchCount, is(4));
+    assertThat(matchCount).isEqualTo(4);
   }
 
   static Stream<Arguments> formatStreamableArgs() {
@@ -204,7 +201,7 @@ class JenaOutputHandlerTest {
     boolean isStreamable = jenaOutputHandler.isFormatStreamable(rdfFormat, pretty);
 
     // Then
-    assertThat(isStreamable, is(expectedStreamable));
+    assertThat(isStreamable).isEqualTo(expectedStreamable);
   }
 
   @Test
@@ -222,7 +219,7 @@ class JenaOutputHandlerTest {
 
     var nrOfStatements = handler.outputStreaming(statementFlux, "ttl", namespaces, System.out);
 
-    assertThat(nrOfStatements, is(3L));
+    assertThat(nrOfStatements).isEqualTo(3L);
     var inOrder = inOrder(serializer);
     inOrder.verify(serializer)
         .start(System.out, namespaces);
@@ -250,7 +247,7 @@ class JenaOutputHandlerTest {
       var parsed = Rio.parse(in, "", RDFFormat.TURTLE);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -270,7 +267,7 @@ class JenaOutputHandlerTest {
       var parsed = Rio.parse(in, "", RDFFormat.TURTLE);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -287,7 +284,7 @@ class JenaOutputHandlerTest {
         new PrintStream(output));
 
     // Then Turtle 1.1 "@prefix" directive is preserved (not Jena's default SPARQL-style "PREFIX")
-    assertThat(output.toString(), containsString("@prefix ex:"));
+    assertThat(output.toString()).contains("@prefix ex:");
   }
 
   @Test
@@ -303,7 +300,7 @@ class JenaOutputHandlerTest {
         new PrintStream(output));
 
     // Then Turtle 1.1 "@prefix" directive is preserved (not Jena's default SPARQL-style "PREFIX")
-    assertThat(output.toString(), containsString("@prefix ex:"));
+    assertThat(output.toString()).contains("@prefix ex:");
   }
 
   // ---- Extended CLI-alias round-trips (Task 7.10 regression guard: ttls, trigs, brf, trix) ----
@@ -334,7 +331,7 @@ class JenaOutputHandlerTest {
       var parsed = Rio.parse(in, "", rdf4jFormat);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -356,7 +353,7 @@ class JenaOutputHandlerTest {
       var parsed = Rio.parse(in, "", RDFFormat.TRIGSTAR);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -388,7 +385,7 @@ class JenaOutputHandlerTest {
       var parsed = Rio.parse(in, "", rdf4jFormat);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -410,7 +407,7 @@ class JenaOutputHandlerTest {
       var parsed = Rio.parse(in, "", RDFFormat.TRIGSTAR);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -428,8 +425,8 @@ class JenaOutputHandlerTest {
     var nrOfStatements = handler.outputStreaming(statementFlux, nt.name(), Map.of(), System.out);
 
     // Then the handler went through the injected factory (not a default-constructed one).
-    assertThat(nrOfStatements, is(2L));
-    verify(factory).createSerializer(nt.name(), eq(SerializerMode.STREAMING));
+    assertThat(nrOfStatements).isEqualTo(2L);
+    verify(factory).createSerializer(nt.name(), SerializerMode.STREAMING);
   }
 
   // ---- Empty-Flux handling (Task 7.10): both modes must return 0 and not throw ----
@@ -439,14 +436,14 @@ class JenaOutputHandlerTest {
     var nrOfStatements =
         jenaOutputHandler.outputPretty(Flux.empty(), ttl.name(), Map.of("ex", "http://example.org/"), System.out);
 
-    assertThat(nrOfStatements, is(0L));
+    assertThat(nrOfStatements).isZero();
   }
 
   @Test
   void outputStreaming_withEmptyFlux_returnsZeroAndEmitsValidEmptyOutput() {
     var nrOfStatements = jenaOutputHandler.outputStreaming(Flux.empty(), nt.name(), Map.of(), System.out);
 
-    assertThat(nrOfStatements, is(0L));
+    assertThat(nrOfStatements).isZero();
   }
 
   private static Flux<Statement> generateStatementsFor(String id, int amount) {

@@ -1,9 +1,7 @@
 package io.carml.jar.runner;
 
 import static com.github.stefanbirkner.systemlambda.SystemLambda.catchSystemExit;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.text.IsEqualCompressingWhiteSpace.equalToCompressingWhiteSpace;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
@@ -25,7 +23,6 @@ import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.RDFWriterRegistry;
-import org.hamcrest.MatcherAssert;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,14 +105,14 @@ class CarmlRunnerTest {
     commandLine.execute(args);
 
     // Then
-    assertThat(outContent.toString(), equalToCompressingWhiteSpace("Usage:  [-hVv] [COMMAND] " //
+    assertThat(outContent.toString()).isEqualToNormalizingWhitespace("Usage:  [-hVv] [COMMAND] " //
         + "  -h, --help      Show this help message and exit. " //
         + "  -V, --version   Print version information and exit. " //
         + "  -v, --verbose   Specify multiple -v or --verbose options to increase verbosity. " //
         + "                  For example `-v -v`, or `-vv` or `--verbose --verbose` " //
         + "Commands: " //
         + "  map   Execute an RML mapping. " //
-        + "  plan  Analyze a mapping and recommend the optimal execution strategy. "));
+        + "  plan  Analyze a mapping and recommend the optimal execution strategy. ");
   }
 
   static Stream<Arguments> exitCodeTestArguments() {
@@ -139,7 +136,8 @@ class CarmlRunnerTest {
     });
 
     // Then
-    assertThat(exitCode, is(expectedExitCode));
+    org.assertj.core.api.Assertions.assertThat(exitCode)
+        .isEqualTo(expectedExitCode);
   }
 
   static Stream<Arguments> loggingTestArguments() {
@@ -164,7 +162,8 @@ class CarmlRunnerTest {
     commandLine.execute(args);
 
     // Then
-    MatcherAssert.assertThat(TestApplication.getLogLevel(LoggingOptions.CARML_LOGGER), is(logLevel));
+    org.assertj.core.api.Assertions.assertThat(TestApplication.getLogLevel(LoggingOptions.CARML_LOGGER))
+        .isEqualTo(logLevel);
   }
 
   /**

@@ -1,8 +1,6 @@
 package io.carml.jar.runner.plan;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.jar.runner.plan.MappingAnalyzer.AnnotationInfo;
 import io.carml.jar.runner.plan.MappingAnalyzer.DecompositionInfo;
@@ -34,9 +32,9 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, containsString("-E reactive"));
-      assertThat(output, not(containsString("-E in-process-db")));
-      assertThat(output, containsString("All TriplesMaps recommended for reactive evaluator."));
+      assertThat(output).contains("-E reactive")
+          .doesNotContain("-E in-process-db")
+          .contains("All TriplesMaps recommended for reactive evaluator.");
     }
 
     @Test
@@ -45,9 +43,9 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, containsString("-E in-process-db"));
-      assertThat(output, not(containsString("-E reactive")));
-      assertThat(output, containsString("All TriplesMaps recommended for in-process DB evaluator."));
+      assertThat(output).contains("-E in-process-db")
+          .doesNotContain("-E reactive")
+          .contains("All TriplesMaps recommended for in-process DB evaluator.");
     }
 
     @Test
@@ -56,10 +54,10 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, not(containsString("-E reactive")));
-      assertThat(output, not(containsString("-E in-process-db")));
-      assertThat(output, containsString("Mixed evaluators recommended: 1 reactive, 1 in-process-db."));
-      assertThat(output, containsString("Use auto mode (default) to select the best evaluator per TriplesMap."));
+      assertThat(output).doesNotContain("-E reactive")
+          .doesNotContain("-E in-process-db")
+          .contains("Mixed evaluators recommended: 1 reactive, 1 in-process-db.")
+          .contains("Use auto mode (default) to select the best evaluator per TriplesMap.");
     }
 
     @Test
@@ -69,7 +67,7 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, containsString("Mixed evaluators recommended: 3 reactive, 1 in-process-db."));
+      assertThat(output).contains("Mixed evaluators recommended: 3 reactive, 1 in-process-db.");
     }
 
     @Test
@@ -78,7 +76,7 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, containsString("-E reactive"));
+      assertThat(output).contains("-E reactive");
     }
 
     @Test
@@ -87,7 +85,7 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, containsString("-E in-process-db"));
+      assertThat(output).contains("-E in-process-db");
     }
   }
 
@@ -102,7 +100,7 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, containsString("--spill-to-disk"));
+      assertThat(output).contains("--spill-to-disk");
     }
 
     @Test
@@ -113,7 +111,7 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, not(containsString("--spill-to-disk")));
+      assertThat(output).doesNotContain("--spill-to-disk");
     }
 
     @Test
@@ -124,7 +122,7 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, containsString("--spill-to-disk"));
+      assertThat(output).contains("--spill-to-disk");
     }
 
     @Test
@@ -135,7 +133,7 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, not(containsString("--spill-to-disk")));
+      assertThat(output).doesNotContain("--spill-to-disk");
     }
 
     @Test
@@ -146,7 +144,7 @@ class PlanReporterTest {
 
       var output = report(analysis);
 
-      assertThat(output, containsString("--spill-to-disk"));
+      assertThat(output).contains("--spill-to-disk");
     }
   }
 
@@ -159,7 +157,7 @@ class PlanReporterTest {
 
       var output = reportWithFiles(analysis, List.of("mapping.ttl"), null);
 
-      assertThat(output, containsString("-m mapping.ttl"));
+      assertThat(output).contains("-m mapping.ttl");
     }
 
     @Test
@@ -168,7 +166,7 @@ class PlanReporterTest {
 
       var output = reportWithFiles(analysis, List.of("a.ttl", "b.ttl"), null);
 
-      assertThat(output, containsString("-m a.ttl -m b.ttl"));
+      assertThat(output).contains("-m a.ttl -m b.ttl");
     }
 
     @Test
@@ -177,7 +175,7 @@ class PlanReporterTest {
 
       var output = reportWithFiles(analysis, List.of("mapping.ttl"), "/data");
 
-      assertThat(output, containsString("-rsl /data"));
+      assertThat(output).contains("-rsl /data");
     }
 
     @Test
@@ -186,7 +184,7 @@ class PlanReporterTest {
 
       var output = reportWithFiles(analysis, List.of("mapping.ttl"), null);
 
-      assertThat(output, not(containsString("-rsl")));
+      assertThat(output).doesNotContain("-rsl");
     }
   }
 

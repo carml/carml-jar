@@ -4,10 +4,7 @@ import static com.github.stefanbirkner.systemlambda.SystemLambda.catchSystemExit
 import static io.carml.jar.runner.TestApplication.getStringForPath;
 import static io.carml.jar.runner.TestApplication.getTestSourcePath;
 import static io.carml.jar.runner.format.RdfFormat.ttl;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
@@ -177,8 +174,8 @@ class CarmlMapCommandTest {
     var model = statementsCaptor.getValue()
         .collect(new ModelCollector())
         .block();
-    assertNotNull(model);
-    assertThat(model.size(), is(2));
+    assertThat(model).isNotNull()
+        .hasSize(2);
   }
 
   @Test
@@ -200,8 +197,8 @@ class CarmlMapCommandTest {
     var model = statementsCaptor.getValue()
         .collect(new ModelCollector())
         .block();
-    assertNotNull(model);
-    assertThat(model.size(), is(2));
+    assertThat(model).isNotNull()
+        .hasSize(2);
   }
 
   @Test
@@ -236,7 +233,7 @@ class CarmlMapCommandTest {
     });
 
     // Then
-    assertThat(exitCode, is(USAGE));
+    assertThat(exitCode).isEqualTo(USAGE);
   }
 
   @Test
@@ -295,7 +292,7 @@ class CarmlMapCommandTest {
 
     // Then
     verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
-    assertThat(exitCode, is(0));
+    assertThat(exitCode).isZero();
   }
 
   @Test
@@ -310,7 +307,7 @@ class CarmlMapCommandTest {
 
     // Then
     verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
-    assertThat(exitCode, is(0));
+    assertThat(exitCode).isZero();
   }
 
   @Test
@@ -326,7 +323,7 @@ class CarmlMapCommandTest {
 
     // Then
     verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
-    assertThat(exitCode, is(0));
+    assertThat(exitCode).isZero();
   }
 
   @Test
@@ -342,7 +339,7 @@ class CarmlMapCommandTest {
     // Then — flag now wires the DuckDB-backed JoinExecutor for reactive joins; mapping completes
     // successfully without warnings.
     verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
-    assertThat(exitCode, is(0));
+    assertThat(exitCode).isZero();
   }
 
   @Test
@@ -358,7 +355,7 @@ class CarmlMapCommandTest {
 
     // Then — option parses; reactive evaluator with spill threshold 1000 runs successfully.
     verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
-    assertThat(exitCode, is(0));
+    assertThat(exitCode).isZero();
   }
 
   @Test
@@ -387,16 +384,16 @@ class CarmlMapCommandTest {
     int exitCode = localCommandLine.execute(args);
 
     // Then — verify bytes were actually written to the output file
-    assertThat(exitCode, is(0));
+    assertThat(exitCode).isZero();
     var outputFile = Path.of(outputPath);
-    assertThat(Files.exists(outputFile), is(true));
+    assertThat(Files.exists(outputFile)).isTrue();
     try {
       var content = Files.readString(outputFile, StandardCharsets.UTF_8);
-      assertThat(content.isBlank(), is(false));
+      assertThat(content).isNotBlank();
       // NQ format: each line is a quad/triple
       var lines = content.strip()
           .split("\n");
-      assertThat(lines.length, is(2));
+      assertThat(lines).hasSize(2);
     } catch (IOException e) {
       throw new RuntimeException(e);
     }
@@ -430,7 +427,7 @@ class CarmlMapCommandTest {
     var collected = CarmlMapCommand.collectLogicalTargets(Set.of(triplesMap));
 
     // Then
-    assertThat(collected, is(Set.of(logicalTarget)));
+    assertThat(collected).isEqualTo(Set.of(logicalTarget));
   }
 
   @Test
@@ -450,7 +447,7 @@ class CarmlMapCommandTest {
     var collected = CarmlMapCommand.collectLogicalTargets(Set.of(triplesMap));
 
     // Then — the CLI falls back to the existing unrouted path when this set is empty.
-    assertThat(collected.isEmpty(), is(true));
+    assertThat(collected).isEmpty();
   }
 
   @Test
@@ -477,9 +474,9 @@ class CarmlMapCommandTest {
     try (var router = CarmlMapCommand.buildTargetRouter(Set.of(logicalTarget), targetWriterFactory, defaultWriter)) {
 
       // Then - one registered file writer + the supplied default writer.
-      assertThat(router.getTargetWriterCount(), is(2));
-      assertThat(router.getLogicalTargets(), is(Set.of(logicalTarget)));
-      assertThat(router.hasDefaultWriter(), is(true));
+      assertThat(router.getTargetWriterCount()).isEqualTo(2);
+      assertThat(router.getLogicalTargets()).isEqualTo(Set.of(logicalTarget));
+      assertThat(router.hasDefaultWriter()).isTrue();
     }
   }
 
@@ -516,7 +513,7 @@ class CarmlMapCommandTest {
 
     // When
     try (var router = CarmlMapCommand.buildTargetRouter(Set.of(logicalTarget), factory, defaultWriter)) {
-      assertThat(router.getLogicalTargets(), is(Set.of(logicalTarget)));
+      assertThat(router.getLogicalTargets()).isEqualTo(Set.of(logicalTarget));
     }
 
     // Then - the factory received the LogicalTarget-level values; Target-level values MUST NOT
@@ -563,7 +560,7 @@ class CarmlMapCommandTest {
 
     // When
     try (var router = CarmlMapCommand.buildTargetRouter(Set.of(logicalTarget), factory, defaultWriter)) {
-      assertThat(router.getLogicalTargets(), is(Set.of(logicalTarget)));
+      assertThat(router.getLogicalTargets()).isEqualTo(Set.of(logicalTarget));
     }
 
     // Then - the factory got the Target-level values because the LogicalTarget declared none.
@@ -608,7 +605,7 @@ class CarmlMapCommandTest {
 
     // When
     try (var router = CarmlMapCommand.buildTargetRouter(Set.of(logicalTarget), factory, defaultWriter)) {
-      assertThat(router.getLogicalTargets(), is(Set.of(logicalTarget)));
+      assertThat(router.getLogicalTargets()).isEqualTo(Set.of(logicalTarget));
     }
 
     // Then - the factory received the MIXED quadruple: LT encoding, Target serialization, Target
@@ -640,9 +637,9 @@ class CarmlMapCommandTest {
           () -> CarmlMapCommand.buildTargetRouter(logicalTargets, targetWriterFactory, defaultWriter));
 
       // "null" placeholder from target.getClass().getSimpleName() ternary branch.
-      assertThat(thrown.getMessage(), containsString("null"));
+      assertThat(thrown.getMessage()).contains("null");
       // GitHub-issue hint preserved across both the non-FilePath and null-target branches.
-      assertThat(thrown.getMessage(), containsString("file an issue"));
+      assertThat(thrown.getMessage()).contains("file an issue");
     }
   }
 
@@ -668,9 +665,9 @@ class CarmlMapCommandTest {
 
       // The message includes the target class simple name (Mockito-generated mock subclass name
       // contains "Target") and the GitHub-issue hint.
-      assertThat(thrown.getMessage(), containsString(nonFileTarget.getClass()
-          .getSimpleName()));
-      assertThat(thrown.getMessage(), containsString("file an issue"));
+      assertThat(thrown.getMessage()).contains(nonFileTarget.getClass()
+          .getSimpleName());
+      assertThat(thrown.getMessage()).contains("file an issue");
     }
   }
 

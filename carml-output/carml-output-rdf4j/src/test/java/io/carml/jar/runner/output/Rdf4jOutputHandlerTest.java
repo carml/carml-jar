@@ -9,11 +9,9 @@ import static io.carml.jar.runner.format.RdfFormat.trigs;
 import static io.carml.jar.runner.format.RdfFormat.trix;
 import static io.carml.jar.runner.format.RdfFormat.ttl;
 import static io.carml.jar.runner.format.RdfFormat.ttls;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Statements.statement;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -79,8 +77,8 @@ class Rdf4jOutputHandlerTest {
     var nrOfStatements = rdf4jOutputHandler.outputPretty(statementFlux, nq.name(), Map.of(), System.out);
 
     // Then
-    assertThat(nrOfStatements, is(5L));
-    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue()), is(5));
+    assertThat(nrOfStatements).isEqualTo(5L);
+    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue())).isEqualTo(5);
   }
 
   @Test
@@ -93,14 +91,14 @@ class Rdf4jOutputHandlerTest {
     var nrOfStatements = rdf4jOutputHandler.outputPretty(statementFlux, ttl.name(), namespaces, System.out);
 
     // Then
-    assertThat(nrOfStatements, is(4L));
+    assertThat(nrOfStatements).isEqualTo(4L);
 
     var namespaceDeclaration = "@prefix ex: <https://example.com/> .";
-    assertThat(StringUtils.countMatches(outContent.toString(), namespaceDeclaration), is(1));
+    assertThat(StringUtils.countMatches(outContent.toString(), namespaceDeclaration)).isEqualTo(1);
 
     // RioModelSerializer configures PRETTY_PRINT=true + INLINE_BLANK_NODES=true to preserve the
     // pre-SPI Rdf4jOutputHandler output shape (inline blank nodes render as "[]" instead of "_:id")
-    assertThat(outContent.toString(), containsString("[] a [] ."));
+    assertThat(outContent.toString()).contains("[] a [] .");
   }
 
   @Test
@@ -109,8 +107,8 @@ class Rdf4jOutputHandlerTest {
 
     var nrOfStatements = rdf4jOutputHandler.outputStreaming(statementFlux, nt.name(), Map.of(), System.out);
 
-    assertThat(nrOfStatements, is(5L));
-    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue()), is(5));
+    assertThat(nrOfStatements).isEqualTo(5L);
+    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue())).isEqualTo(5);
   }
 
   @Test
@@ -122,8 +120,8 @@ class Rdf4jOutputHandlerTest {
     var nrOfStatements = rdf4jOutputHandler.outputStreaming(statementFlux, nq.name(), Map.of(), System.out);
 
     // Then
-    assertThat(nrOfStatements, is(5L));
-    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue()), is(5));
+    assertThat(nrOfStatements).isEqualTo(5L);
+    assertThat(StringUtils.countMatches(outContent.toString(), RDF.TYPE.stringValue())).isEqualTo(5);
   }
 
   @Test
@@ -136,14 +134,14 @@ class Rdf4jOutputHandlerTest {
     var nrOfStatements = rdf4jOutputHandler.outputStreaming(statementFlux, ttl.name(), namespaces, System.out);
 
     // Then
-    assertThat(nrOfStatements, is(4L));
+    assertThat(nrOfStatements).isEqualTo(4L);
 
-    assertThat(StringUtils.countMatches(outContent.toString(), "@prefix ex: <https://example.com/> ."), is(1));
+    assertThat(StringUtils.countMatches(outContent.toString(), "@prefix ex: <https://example.com/> .")).isEqualTo(1);
 
-    assertThat(StringUtils.countMatches(outContent.toString(), "_:sub-bar-0 a _:obj-bar-0 ."), is(1));
-    assertThat(StringUtils.countMatches(outContent.toString(), "_:sub-bar-1 a _:obj-bar-1 ."), is(1));
-    assertThat(StringUtils.countMatches(outContent.toString(), "_:sub-bar-2 a _:obj-bar-2 ."), is(1));
-    assertThat(StringUtils.countMatches(outContent.toString(), "_:sub-bar-3 a _:obj-bar-3 ."), is(1));
+    assertThat(StringUtils.countMatches(outContent.toString(), "_:sub-bar-0 a _:obj-bar-0 .")).isEqualTo(1);
+    assertThat(StringUtils.countMatches(outContent.toString(), "_:sub-bar-1 a _:obj-bar-1 .")).isEqualTo(1);
+    assertThat(StringUtils.countMatches(outContent.toString(), "_:sub-bar-2 a _:obj-bar-2 .")).isEqualTo(1);
+    assertThat(StringUtils.countMatches(outContent.toString(), "_:sub-bar-3 a _:obj-bar-3 .")).isEqualTo(1);
   }
 
   static Stream<Arguments> formatStreamableArgs() {
@@ -184,7 +182,7 @@ class Rdf4jOutputHandlerTest {
     boolean isStreamable = rdf4jOutputHandler.isFormatStreamable(rdfFormat, pretty);
 
     // Then
-    assertThat(isStreamable, is(expectedStreamable));
+    assertThat(isStreamable).isEqualTo(expectedStreamable);
   }
 
   @Test
@@ -198,7 +196,7 @@ class Rdf4jOutputHandlerTest {
     var nrOfStatements = handler.outputStreaming(statementFlux, nt.name(), Map.of(), System.out);
 
     // Then the handler went through the injected factory (not a default-constructed one).
-    assertThat(nrOfStatements, is(2L));
+    assertThat(nrOfStatements).isEqualTo(2L);
     verify(factory).createSerializer(nt.name(), SerializerMode.STREAMING);
   }
 
@@ -217,7 +215,7 @@ class Rdf4jOutputHandlerTest {
 
     var nrOfStatements = handler.outputStreaming(statementFlux, "ttl", namespaces, System.out);
 
-    assertThat(nrOfStatements, is(3L));
+    assertThat(nrOfStatements).isEqualTo(3L);
     var inOrder = inOrder(serializer);
     inOrder.verify(serializer)
         .start(System.out, namespaces);
@@ -245,7 +243,7 @@ class Rdf4jOutputHandlerTest {
       var parsed = Rio.parse(in, "", RDFFormat.TURTLE);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -265,7 +263,7 @@ class Rdf4jOutputHandlerTest {
       var parsed = Rio.parse(in, "", RDFFormat.TURTLE);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -294,7 +292,7 @@ class Rdf4jOutputHandlerTest {
       var parsed = Rio.parse(in, "", rdf4jFormat);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -316,7 +314,7 @@ class Rdf4jOutputHandlerTest {
       var parsed = Rio.parse(in, "", RDFFormat.TRIGSTAR);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -346,7 +344,7 @@ class Rdf4jOutputHandlerTest {
       var parsed = Rio.parse(in, "", rdf4jFormat);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -368,7 +366,7 @@ class Rdf4jOutputHandlerTest {
       var parsed = Rio.parse(in, "", RDFFormat.TRIGSTAR);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
-      assertThat(Models.isomorphic(parsed, expected), is(true));
+      assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
@@ -379,14 +377,14 @@ class Rdf4jOutputHandlerTest {
     var nrOfStatements =
         rdf4jOutputHandler.outputPretty(Flux.empty(), ttl.name(), Map.of("ex", "http://example.org/"), System.out);
 
-    assertThat(nrOfStatements, is(0L));
+    assertThat(nrOfStatements).isZero();
   }
 
   @Test
   void outputStreaming_withEmptyFlux_returnsZeroAndEmitsValidEmptyOutput() {
     var nrOfStatements = rdf4jOutputHandler.outputStreaming(Flux.empty(), nt.name(), Map.of(), System.out);
 
-    assertThat(nrOfStatements, is(0L));
+    assertThat(nrOfStatements).isZero();
   }
 
   private static Flux<Statement> generateStatementsFor(String id, int amount) {
