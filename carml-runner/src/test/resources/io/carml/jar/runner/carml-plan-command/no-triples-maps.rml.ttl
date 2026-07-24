@@ -1,0 +1,5 @@
+@prefix ex: <http://example.org/> .
+
+# A syntactically valid RDF document that declares no RML TriplesMaps, so the plan command
+# takes its "No TriplesMaps found" early-return path.
+ex:subject ex:predicate ex:object .

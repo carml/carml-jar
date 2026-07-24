@@ -72,7 +72,8 @@ public class CarmlPlanCommand implements Callable<Integer> {
 
     if (triplesMaps.isEmpty()) {
       LOG.warn("No TriplesMaps found in mapping.");
-      System.out.println("\nNo TriplesMaps found in the mapping file(s).");
+      // Diagnostic, not report data: keep it off stdout so the plan report channel stays clean.
+      System.err.println("\nNo TriplesMaps found in the mapping file(s).");
       return OK;
     }
 
