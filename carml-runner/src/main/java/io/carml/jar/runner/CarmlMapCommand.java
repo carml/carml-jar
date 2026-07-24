@@ -215,6 +215,12 @@ public class CarmlMapCommand implements Callable<Integer> {
       LOG.error("Invalid --reactive-spill-threshold value: {}. Must be >= 0.", reactiveSpillThreshold);
       return USAGE;
     }
+    if (inProcessDbMemory != null && !MEMORY_LIMIT_PATTERN.matcher(inProcessDbMemory)
+        .matches()) {
+      LOG.error("Invalid --in-process-db-memory value: '{}'. Expected format: <number><unit> (e.g. '4GB', '512MB')",
+          inProcessDbMemory);
+      return USAGE;
+    }
     PrometheusMeterRegistry metricsRegistry = null;
     MetricsObserver metricsObserver = null;
     PrometheusMetricsServer metricsServer = null;
@@ -274,12 +280,6 @@ public class CarmlMapCommand implements Callable<Integer> {
   private DuckDbLogicalViewEvaluatorFactory createDuckDbFactory() {
     if (evaluatorMode == EvaluatorMode.reactive) {
       return null;
-    }
-    if (inProcessDbMemory != null && !MEMORY_LIMIT_PATTERN.matcher(inProcessDbMemory)
-        .matches()) {
-      throw new CarmlJarException(
-          "Invalid --in-process-db-memory value: '%s'. Expected format: <number><unit> (e.g. '4GB', '512MB')"
-              .formatted(inProcessDbMemory));
     }
     var virtualThreadScheduler =
         Schedulers.fromExecutorService(Executors.newVirtualThreadPerTaskExecutor(), "duckdb-vt");
@@ -475,11 +475,17 @@ public class CarmlMapCommand implements Callable<Integer> {
 
   private long outputRdf(Flux<Statement> statements, String rdfFormat, Map<String, String> namespaces,
       OutputStream outputStream, boolean pretty) {
-    if (outputHandler.isFormatStreamable(rdfFormat, pretty)) {
-      return outputHandler.outputStreaming(statements.publishOn(Schedulers.boundedElastic()), rdfFormat, namespaces,
-          outputStream);
-    } else {
-      return outputHandler.outputPretty(statements, rdfFormat, namespaces, outputStream);
+    // The serializer SPI signals an unknown output format with IllegalArgumentException; convert it
+    // to a clean CLI error rather than leaking a stack trace.
+    try {
+      if (outputHandler.isFormatStreamable(rdfFormat, pretty)) {
+        return outputHandler.outputStreaming(statements.publishOn(Schedulers.boundedElastic()), rdfFormat, namespaces,
+            outputStream);
+      } else {
+        return outputHandler.outputPretty(statements, rdfFormat, namespaces, outputStream);
+      }
+    } catch (IllegalArgumentException e) {
+      throw new CarmlJarException("Unsupported output format '%s'.".formatted(rdfFormat));
     }
   }
 

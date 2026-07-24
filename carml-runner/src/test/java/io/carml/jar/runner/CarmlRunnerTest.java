@@ -53,13 +53,14 @@ class CarmlRunnerTest {
     var prefixMapper =
         new io.carml.jar.runner.prefix.DefaultNamespacePrefixMapper(new ObjectMapper(), new YAMLMapper());
     var outputHandler = new StubOutputHandler();
-    var mapCommand = new CarmlMapCommand(modelLoader, outputHandler, prefixMapper, List.of());
 
     var rdfFormats = RDFWriterRegistry.getInstance()
         .getKeys()
         .stream()
         .map(RDFFormat::getDefaultFileExtension)
         .collect(Collectors.toCollection(LinkedHashSet::new));
+
+    var mapCommand = new CarmlMapCommand(modelLoader, outputHandler, prefixMapper, List.of());
 
     var planCommand = new CarmlPlanCommand(modelLoader);
 

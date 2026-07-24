@@ -86,13 +86,14 @@ class CarmlMapCommandTest {
     outputHandler = spy(new TestOutputHandler());
     var modelLoader = new Rdf4jModelLoader();
     var prefixMapper = new DefaultNamespacePrefixMapper(new ObjectMapper(), new YAMLMapper());
-    var mapCommand = new CarmlMapCommand(modelLoader, outputHandler, prefixMapper, List.of());
 
     var rdfFormats = RDFWriterRegistry.getInstance()
         .getKeys()
         .stream()
         .map(RDFFormat::getDefaultFileExtension)
         .collect(Collectors.toCollection(LinkedHashSet::new));
+
+    var mapCommand = new CarmlMapCommand(modelLoader, outputHandler, prefixMapper, List.of());
 
     commandLine = new CommandLine(new CarmlCommand(), createFactory(new OutputRdfFormats(rdfFormats)))
         .setExecutionStrategy(LoggingOptions::executionStrategy)

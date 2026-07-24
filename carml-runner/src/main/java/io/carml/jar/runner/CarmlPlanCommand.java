@@ -3,7 +3,6 @@ package io.carml.jar.runner;
 import static picocli.CommandLine.ExitCode.OK;
 
 import io.carml.engine.MappingResolver;
-import io.carml.engine.ResolvedMapping;
 import io.carml.jar.runner.input.ModelLoader;
 import io.carml.jar.runner.option.MappingFileOptions;
 import io.carml.jar.runner.option.OptionOrder;
@@ -16,7 +15,6 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import org.apache.logging.log4j.LogManager;
@@ -82,13 +80,7 @@ public class CarmlPlanCommand implements Callable<Integer> {
     var mappableTriplesMaps = Mappings.filterMappable(triplesMaps);
 
     LOG.info("Resolving {} TriplesMaps ...", mappableTriplesMaps.size());
-    List<ResolvedMapping> resolvedMappings;
-    try {
-      resolvedMappings = MappingResolver.resolve(mappableTriplesMaps);
-    } catch (Exception e) {
-      LOG.error("Failed to resolve mapping: {}", e.getMessage());
-      return picocli.CommandLine.ExitCode.SOFTWARE;
-    }
+    var resolvedMappings = MappingResolver.resolve(mappableTriplesMaps);
 
     LOG.info("Analyzing mapping structure ...");
     var analysis = MappingAnalyzer.analyze(mappableTriplesMaps, resolvedMappings);
