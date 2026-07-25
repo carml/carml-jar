@@ -75,23 +75,25 @@ public interface OutputHandler {
   boolean isFormatStreamable(@NonNull String rdfFormat, boolean pretty);
 
   /**
-   * Write a {@link Flux} of pre-encoded byte arrays to the provided {@link OutputStream}. Each byte
-   * array is a single encoded triple/quad line (e.g. N-Triples or N-Quads). This bypasses
-   * {@link Statement} object creation entirely for maximum throughput.
+   * Write a {@link Flux} of pre-encoded byte arrays to the provided {@link OutputStream}. Each
+   * emitted array is either a single encoded triple/quad line or a multi-line chunk (N-Triples or
+   * N-Quads); both are written verbatim. This bypasses {@link Statement} object creation entirely for
+   * maximum throughput.
    *
    * @param byteFlux The {@link Flux} of encoded byte arrays.
    * @param outputStream The {@link OutputStream}.
-   * @return the number of byte arrays (triples) written.
+   * @return the number of triples/quads written (counted by line terminators, so correct whether the
+   *         flux emits per-line or per-chunk).
    */
   default long outputStreamingBytes(@NonNull Flux<byte[]> byteFlux, @NonNull OutputStream outputStream) {
-    var count = byteFlux.doOnNext(encodedTriple -> {
+    var count = byteFlux.doOnNext(encodedChunk -> {
       try {
-        outputStream.write(encodedTriple);
+        outputStream.write(encodedChunk);
       } catch (IOException e) {
         throw new UncheckedIOException("Error writing byte output", e);
       }
     })
-        .count()
+        .reduce(0L, (lines, encodedChunk) -> lines + countLineTerminators(encodedChunk))
         .block();
     try {
       outputStream.flush();
@@ -99,5 +101,24 @@ public interface OutputHandler {
       throw new UncheckedIOException("Error flushing byte output", e);
     }
     return count != null ? count : 0;
+  }
+
+  /**
+   * Counts N-Triples/N-Quads line terminators ({@code 0x0A} bytes) in an emitted array. Correct
+   * whether the array is one line or a multi-line chunk: the serializer escapes every literal newline
+   * as {@code \n} (two ASCII bytes) and every UTF-8 continuation/lead byte is {@code >=
+   * 0x80}, so each raw {@code 0x0A} byte is exactly one statement terminator.
+   *
+   * @param bytes an emitted line or chunk.
+   * @return the number of line terminators in {@code bytes}.
+   */
+  private static long countLineTerminators(byte[] bytes) {
+    long count = 0;
+    for (byte b : bytes) {
+      if (b == '\n') {
+        count++;
+      }
+    }
+    return count;
   }
 }

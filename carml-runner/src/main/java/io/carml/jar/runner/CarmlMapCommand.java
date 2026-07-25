@@ -340,6 +340,15 @@ public class CarmlMapCommand implements Callable<Integer> {
     outputOptions.getBaseIri()
         .ifPresent(mapperBuilder::baseIri);
 
+    // The byte pipeline chunks nt/nq output by default. --limit is applied downstream as
+    // Flux.take(n) over the emitted arrays, so it must see one array per line, not per chunk.
+    // Force line mode for a correct statement-level limit (FULL dedup is forced to line mode
+    // inside the mapper independently).
+    if (outputOptions.getLimit()
+        .isPresent()) {
+      mapperBuilder.byteChunkSize(0);
+    }
+
     if (evaluatorMode == EvaluatorMode.reactive) {
       mapperBuilder.joinExecutorFactory(createJoinExecutorFactory());
     } else if (duckDbFactory != null) {

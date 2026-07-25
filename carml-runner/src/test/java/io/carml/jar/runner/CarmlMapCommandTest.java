@@ -401,6 +401,47 @@ class CarmlMapCommandTest {
   }
 
   @Test
+  void givenLimitArgWithRealHandler_whenMapCommandRun_thenOutputLimitedByLineNotChunk() {
+    // Guards Trap B: --limit forces the byte pipeline into line mode so the downstream Flux.take(n)
+    // limits by line, not by 64 KB chunk. Uses a REAL OutputHandler so the emitted bytes are
+    // inspected — the verify-only mock test above would pass even if the line-mode forcing in
+    // prepareMapper were deleted (chunk mode would then emit the whole 2-line mapping as one chunk,
+    // and take(1) would keep all of it).
+    var mapCommand = getCarmlMapCommand();
+
+    var rdfFormats = RDFWriterRegistry.getInstance()
+        .getKeys()
+        .stream()
+        .map(RDFFormat::getDefaultFileExtension)
+        .collect(Collectors.toCollection(LinkedHashSet::new));
+
+    var localCommandLine = new CommandLine(new CarmlCommand(), createFactory(new OutputRdfFormats(rdfFormats)))
+        .setExecutionStrategy(LoggingOptions::executionStrategy)
+        .addSubcommand("map", mapCommand);
+
+    var mapping = getStringForPath(TEST_PATH, "mapping", "mapping.rml.ttl");
+    var relativeSourceLocation = getStringForPath(TEST_PATH, "source");
+    var outputPath = tmpOutputDir.resolve("limited.nq")
+        .toString();
+    var args = new String[] {"map", "-m", mapping, "-rsl", relativeSourceLocation, "-o", outputPath, "-l", "1"};
+
+    // When
+    int exitCode = localCommandLine.execute(args);
+
+    // Then — the unlimited mapping emits 2 lines; --limit 1 must yield exactly 1.
+    assertThat(exitCode).isZero();
+    try {
+      var content = Files.readString(Path.of(outputPath), StandardCharsets.UTF_8);
+      var lines = content.strip()
+          .split("\n");
+      assertThat(lines).as("--limit 1 must emit exactly one line, not the whole chunk")
+          .hasSize(1);
+    } catch (IOException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  @Test
   void givenMappingWithLogicalTarget_whenCollectLogicalTargets_thenUnionReturned() {
     // Given — collectLogicalTargets walks all term maps on the TriplesMap set and returns the
     // union of their declared rml:logicalTargets. Using an in-memory CARML model (bypassing
