@@ -5,6 +5,7 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 import lombok.NonNull;
 import org.eclipse.rdf4j.model.Statement;
 import reactor.core.publisher.Flux;
@@ -84,23 +85,61 @@ public interface OutputHandler {
    * @param outputStream The {@link OutputStream}.
    * @return the number of triples/quads written (counted by line terminators, so correct whether the
    *         flux emits per-line or per-chunk).
+   *
+   * @implNote <b>Override the three-argument overload, not this one.</b> Production code calls only
+   *           that one, so an implementation that overrides this method is silently bypassed rather
+   *           than failing to compile — which has already happened once, to a test stub.
    */
   default long outputStreamingBytes(@NonNull Flux<byte[]> byteFlux, @NonNull OutputStream outputStream) {
-    var count = byteFlux.doOnNext(encodedChunk -> {
+    return outputStreamingBytes(byteFlux, outputStream, null);
+  }
+
+  /**
+   * Writes every emitted array to {@code outputStream} and returns the number of triples/quads
+   * written.
+   *
+   * <p>
+   * When {@code reportedLineCount} is given, that value is returned and the output is not scanned —
+   * the encoder already counted the lines it wrote, and re-deriving the same number by walking every
+   * byte looking for {@code 0x0A} costs a second pass over the whole output (measured: 55 ms for 436
+   * MB, ~172 ms for 1.36 GB). Pass {@code null} to fall back to counting terminators, which is what a
+   * truncated flux needs: the engine reports counts at production, so a {@code take(n)} or a
+   * cancelling subscriber can leave the reported total ahead of what was actually written.
+   *
+   * @param byteFlux the encoded output.
+   * @param outputStream The {@link OutputStream}.
+   * @param reportedLineCount supplies the producer's line count, or {@code null} to count terminators
+   *        in the written bytes.
+   * @return the number of triples/quads written.
+   */
+  default long outputStreamingBytes(@NonNull Flux<byte[]> byteFlux, @NonNull OutputStream outputStream,
+      LongSupplier reportedLineCount) {
+    var written = byteFlux.doOnNext(encodedChunk -> {
       try {
         outputStream.write(encodedChunk);
       } catch (IOException e) {
         throw new UncheckedIOException("Error writing byte output", e);
       }
-    })
-        .reduce(0L, (lines, encodedChunk) -> lines + countLineTerminators(encodedChunk))
-        .block();
+    });
+
+    // Two terminal operators rather than one reduce with a dead accumulator: when the producer
+    // supplies the count there is nothing to fold, and then() says so.
+    Long scanned = reportedLineCount == null
+        ? written.reduce(0L, (lines, encodedChunk) -> lines + countLineTerminators(encodedChunk))
+            .block()
+        : written.then()
+            .thenReturn(0L)
+            .block();
+
     try {
       outputStream.flush();
     } catch (IOException e) {
       throw new UncheckedIOException("Error flushing byte output", e);
     }
-    return count != null ? count : 0;
+    if (reportedLineCount != null) {
+      return reportedLineCount.getAsLong();
+    }
+    return scanned != null ? scanned : 0;
   }
 
   /**

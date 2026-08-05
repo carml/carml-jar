@@ -56,6 +56,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 import org.apache.commons.io.output.CloseShieldOutputStream;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -402,15 +405,34 @@ public class CarmlMapCommand implements Callable<Integer> {
 
   private long handleByteOutput(RdfRmlMapper rmlMapper) {
     var format = outputOptions.getOutputRdfFormat();
-    var bytes = "nq".equals(format) ? rmlMapper.mapToNQuadsBytes() : rmlMapper.mapToNTriplesBytes();
+    var limit = outputOptions.getLimit();
 
-    var limitedBytes = outputOptions.getLimit()
-        .map(bytes::take)
+    // The encoder counts the lines it writes, so take the count from it rather than walking the
+    // whole output again looking for terminators. The rule is: use the reported count only when
+    // nothing between the encoder and here can drop an array, because the count is made at
+    // production. Two things can:
+    // --limit truncates the flux with take(n), and upstream prefetch can produce past n.
+    // --dedup full puts distinct(ByteBuffer::wrap) on the byte flux in RdfRmlMapper.assembleBytes.
+    // The dedup case could not be made to reproduce — duplicate rows, two TriplesMaps, and duplicate
+    // predicate-object maps are all collapsed upstream of the encoder, so distinct() had nothing to
+    // drop in any of them — but it is downstream of the counter by construction and this number is
+    // printed, so it falls back rather than relying on that. Both fallbacks are cheap: --limit
+    // output is bounded by the limit, and dedup output is the smaller, deduplicated stream.
+    var countIsTrustworthy = limit.isEmpty() && dedup != DedupOption.full;
+    var lineCount = countIsTrustworthy ? new LongAdder() : null;
+    LongConsumer lineCountSink = lineCount == null ? lines -> {
+    } : lineCount::add;
+
+    var bytes = "nq".equals(format) ? rmlMapper.mapToNQuadsBytes(Map.of(), Set.of(), lineCountSink)
+        : rmlMapper.mapToNTriplesBytes(Map.of(), Set.of(), lineCountSink);
+
+    var limitedBytes = limit.map(bytes::take)
         .orElse(bytes);
+    LongSupplier reportedLineCount = lineCount == null ? null : lineCount::sum;
 
     return outputOptions.getOutputPath()
-        .map(outputPath -> outputBytesWithPath(outputPath, limitedBytes))
-        .orElseGet(() -> outputBytesWithoutPath(limitedBytes));
+        .map(outputPath -> outputBytesWithPath(outputPath, limitedBytes, reportedLineCount))
+        .orElseGet(() -> outputBytesWithoutPath(limitedBytes, reportedLineCount));
   }
 
   private static Path resolveOutputPath(Path outputPath) {
@@ -425,20 +447,20 @@ public class CarmlMapCommand implements Callable<Integer> {
     return outputPath;
   }
 
-  private long outputBytesWithPath(Path outputPath, Flux<byte[]> bytes) {
+  private long outputBytesWithPath(Path outputPath, Flux<byte[]> bytes, LongSupplier reportedLineCount) {
     var resolvedPath = resolveOutputPath(outputPath);
     logWritingOutputTo(resolvedPath);
     try (var outputStream = new BufferedOutputStream(Files.newOutputStream(resolvedPath))) {
-      return outputHandler.outputStreamingBytes(bytes, outputStream);
+      return outputHandler.outputStreamingBytes(bytes, outputStream, reportedLineCount);
     } catch (IOException e) {
       throw new CarmlJarException("Error writing to output path %s".formatted(resolvedPath), e);
     }
   }
 
   @SuppressWarnings("java:S106")
-  private long outputBytesWithoutPath(Flux<byte[]> bytes) {
+  private long outputBytesWithoutPath(Flux<byte[]> bytes, LongSupplier reportedLineCount) {
     logConsoleFallback();
-    return outputHandler.outputStreamingBytes(bytes, System.out);
+    return outputHandler.outputStreamingBytes(bytes, System.out, reportedLineCount);
   }
 
   private Flux<Statement> map(RdfRmlMapper rmlMapper) {

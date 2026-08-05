@@ -6,6 +6,7 @@ import static io.carml.jar.runner.TestApplication.getTestSourcePath;
 import static io.carml.jar.runner.format.RdfFormat.ttl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.doReturn;
@@ -45,6 +46,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import org.apache.commons.io.IOUtils;
 import org.eclipse.rdf4j.model.Statement;
@@ -77,6 +79,9 @@ class CarmlMapCommandTest {
 
   @Captor
   private ArgumentCaptor<Flux<byte[]>> bytesCaptor;
+
+  @Captor
+  private ArgumentCaptor<LongSupplier> lineCountCaptor;
 
   @TempDir
   private Path tmpOutputDir;
@@ -124,7 +129,7 @@ class CarmlMapCommandTest {
     commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
   }
 
   @Test
@@ -141,7 +146,7 @@ class CarmlMapCommandTest {
 
     // Then
     System.setIn(stdin);
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
   }
 
   @Test
@@ -156,7 +161,7 @@ class CarmlMapCommandTest {
     commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
   }
 
   @Test
@@ -216,7 +221,7 @@ class CarmlMapCommandTest {
     commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), isA(BufferedOutputStream.class));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), isA(BufferedOutputStream.class), any());
   }
 
   @Test
@@ -249,7 +254,47 @@ class CarmlMapCommandTest {
     commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), lineCountCaptor.capture());
+    assertThat(lineCountCaptor.getValue())
+        .describedAs("--limit truncates the flux downstream of the encoder, so the engine's "
+            + "production-side count can exceed what was written; the terminator scan must be used")
+        .isNull();
+  }
+
+  @Test
+  void givenNoLimitArg_whenMapCommandRun_thenStatementCountComesFromTheEngineNotAByteScan() {
+    // Given
+    var mapping = getStringForPath(TEST_PATH, "mapping", "mapping.rml.ttl");
+    var relativeSourceLocation = getStringForPath(TEST_PATH, "source");
+    var args = new String[] {"map", "-m", mapping, "-rsl", relativeSourceLocation};
+
+    // When
+    commandLine.execute(args);
+
+    // Then
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), lineCountCaptor.capture());
+    assertThat(lineCountCaptor.getValue())
+        .describedAs("the encoder already counted its lines; walking the output again for 0x0A is a "
+            + "second full pass over it")
+        .isNotNull();
+  }
+
+  @Test
+  void givenDedupFullArg_whenMapCommandRun_thenStatementCountFallsBackToScanningTerminators() {
+    // Given
+    var mapping = getStringForPath(TEST_PATH, "mapping", "mapping.rml.ttl");
+    var relativeSourceLocation = getStringForPath(TEST_PATH, "source");
+    var args = new String[] {"map", "-m", mapping, "-rsl", relativeSourceLocation, "--dedup", "full"};
+
+    // When
+    commandLine.execute(args);
+
+    // Then
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), lineCountCaptor.capture());
+    assertThat(lineCountCaptor.getValue())
+        .describedAs("FULL dedup puts distinct() on the byte flux downstream of the encoder that "
+            + "produces the count, so the count is an upper bound and must not be reported")
+        .isNull();
   }
 
   @Test
@@ -264,7 +309,7 @@ class CarmlMapCommandTest {
     commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
   }
 
   @Test
@@ -278,7 +323,7 @@ class CarmlMapCommandTest {
     commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
   }
 
   @Test
@@ -292,7 +337,7 @@ class CarmlMapCommandTest {
     int exitCode = commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
     assertThat(exitCode).isZero();
   }
 
@@ -307,7 +352,7 @@ class CarmlMapCommandTest {
     int exitCode = commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
     assertThat(exitCode).isZero();
   }
 
@@ -323,7 +368,7 @@ class CarmlMapCommandTest {
     int exitCode = commandLine.execute(args);
 
     // Then
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
     assertThat(exitCode).isZero();
   }
 
@@ -339,7 +384,7 @@ class CarmlMapCommandTest {
 
     // Then — flag now wires the DuckDB-backed JoinExecutor for reactive joins; mapping completes
     // successfully without warnings.
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
     assertThat(exitCode).isZero();
   }
 
@@ -355,7 +400,7 @@ class CarmlMapCommandTest {
     int exitCode = commandLine.execute(args);
 
     // Then — option parses; reactive evaluator with spill threshold 1000 runs successfully.
-    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out));
+    verify(outputHandler).outputStreamingBytes(bytesCaptor.capture(), eq(System.out), any());
     assertThat(exitCode).isZero();
   }
 
@@ -757,7 +802,8 @@ class CarmlMapCommandTest {
     }
 
     @Override
-    public long outputStreamingBytes(@NonNull Flux<byte[]> byteFlux, @NonNull OutputStream outputStream) {
+    public long outputStreamingBytes(@NonNull Flux<byte[]> byteFlux, @NonNull OutputStream outputStream,
+        LongSupplier reportedLineCount) {
       return 2;
     }
 
