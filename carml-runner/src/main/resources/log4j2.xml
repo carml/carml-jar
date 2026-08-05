@@ -9,7 +9,11 @@
         <Root level="ERROR">
             <AppenderRef ref="stderr" />
         </Root>
-        <Logger name="io.carml" level="ERROR" additivity="false">
+        <!-- Level comes from a system property so that every LoggerContext picks it up when it
+         parses this file. The shaded jar runs with two contexts (log4j2 initializes one before
+         the application class loader exists and one keyed on it afterwards), and setting a level
+         on a live context only ever reaches one of them. See LoggingOptions.configureLoggers. -->
+    <Logger name="io.carml" level="${sys:carml.log.level:-ERROR}" additivity="false">
             <AppenderRef ref="stderr" />
         </Logger>
     </Loggers>

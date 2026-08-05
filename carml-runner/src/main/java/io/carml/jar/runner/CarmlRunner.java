@@ -9,11 +9,7 @@ import io.carml.jar.runner.option.OutputRdfFormats;
 import io.carml.jar.runner.output.OutputHandler;
 import io.carml.jar.runner.prefix.DefaultNamespacePrefixMapper;
 import java.io.PrintWriter;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.ServiceLoader;
-import java.util.Set;
+import java.util.*;
 import picocli.CommandLine;
 
 /**
@@ -65,6 +61,8 @@ public final class CarmlRunner {
   private CarmlRunner() {}
 
   public static int execute(String[] args, OutputHandler outputHandler, Set<String> rdfFormats) {
+    LoggingOptions.applyVerbosityFromArgs(args);
+
     var modelLoader = new Rdf4jModelLoader();
     var prefixMapper = new DefaultNamespacePrefixMapper(new ObjectMapper(), new YAMLMapper());
     var configurers = loadConfigurers();
