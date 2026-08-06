@@ -16,4 +16,78 @@
         <module>carml-app-rdf4j</module>
         <module>carml-app-jena</module>
     </modules>
+
+    <profiles>
+        <!--
+          Builds the application jar without DuckDB's bundled JNI libraries, and extracts them
+          alongside it instead.
+
+          The default build embeds them, which makes one jar run on any platform but costs about a
+          second on every single invocation: DuckDB's driver finds the library as a classpath
+          resource and then unpacks it to a *new* temporary file per process (Files.createTempFile,
+          no caching, no opt-out), inflating ~100 MB and dlopen-ing the result. Because the temp file
+          is fresh every time it is never in the page cache, so the cost never amortizes. Loading the
+          same library from a file on disk instead is ~30 ms once it is cached.
+
+          With the libraries next to the jar the driver finds them itself via its
+          loadFromCurrentJarDir fallback, keyed on os.name/os.arch, so no JVM flag is needed. Keeping
+          every platform's library in that directory keeps the layout portable; the Docker image
+          copies only the one it needs. Set -Dduckdb.native.includes to narrow the extraction.
+        -->
+        <profile>
+            <id>slim</id>
+            <properties>
+                <duckdb.native.includes>libduckdb_java.so_*</duckdb.native.includes>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-shade-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>shade</goal>
+                                </goals>
+                                <configuration>
+                                    <filters combine.children="append">
+                                        <filter>
+                                            <artifact>org.duckdb:duckdb_jdbc</artifact>
+                                            <excludes>
+                                                <exclude>libduckdb_java.so_*</exclude>
+                                            </excludes>
+                                        </filter>
+                                    </filters>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>extract-duckdb-native</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>unpack-dependencies</goal>
+                                </goals>
+                                <configuration>
+                                    <!-- Resolved from the dependency tree, so it cannot drift from
+                                         the version the jar is actually built against. -->
+                                    <includeArtifactIds>duckdb_jdbc</includeArtifactIds>
+                                    <includes>${duckdb.native.includes}</includes>
+                                    <outputDirectory>${project.build.directory}/native</outputDirectory>
+                                    <overWriteReleases>false</overWriteReleases>
+                                    <overWriteIfNewer>true</overWriteIfNewer>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

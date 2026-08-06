@@ -3,7 +3,13 @@
 .style
 .github
 **/target
-!carml-app/carml-app-rdf4j/target/*.jar
+# Any application flavour's jar, not just rdf4j's: JAR_FILE is a build argument, so pinning one
+# flavour here makes the others fail with a "not found" that points at the jar rather than at this
+# file — the jar is on disk, it just never reached the build context.
+!carml-app/*/target/*.jar
+# DuckDB's JNI library, which the `slim` build leaves out of the jar for the image to place beside
+# it. Excluded along with the rest of target/ without this, and the Dockerfile's COPY then fails.
+!carml-app/*/target/native/*
 *.iml
 *.iws
 input/

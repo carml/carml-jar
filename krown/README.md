@@ -6,7 +6,13 @@ Run [KROWN](https://github.com/kg-construct/KROWN) benchmarks against CARML.
 
 - Docker
 - Python 3.8+ (for KROWN's execution framework)
-- CARML built: `cd carml-jar && mvn clean install -Pquick`
+- CARML built: `cd carml-jar && mvn clean install -Pslim,quick`
+
+  The `slim` profile is what the Docker image expects — it keeps DuckDB's JNI library out of the
+  shaded jar so the image can place it beside the jar instead. Without it, every container
+  invocation spends about a second unpacking that library from the jar to a fresh temp file, which
+  lands squarely in the measured time. `clean` matters too: the shade plugin re-shades the previous
+  jar otherwise, and the exclusion silently does nothing.
 
 ## Build Docker Image
 

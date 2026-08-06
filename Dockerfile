@@ -1,8 +1,26 @@
 # CARML Docker image for executing RML mappings.
 #
 # Build (from carml-jar/ directory):
-#   mvn clean install -Pquick
+#   mvn clean install -Pslim,quick
 #   docker build --build-arg JAR_FILE=carml-app/carml-app-rdf4j/target/carml-jar-rdf4j-*.jar -t carml .
+#
+#   The `slim` profile is required, and `clean` with it: it keeps DuckDB's JNI libraries out of the
+#   shaded jar and extracts them to target/native/ instead, and this image copies the Linux one next
+#   to the jar. DuckDB's driver unpacks an embedded library to a fresh temporary file per process,
+#   which never warms up.
+#
+#   Building without `slim` and copying the library anyway does nothing: the driver prefers the
+#   classpath resource whenever one is present, so a fat jar silently keeps unpacking. Without
+#   `clean`, the shade plugin re-shades the previous jar and the exclusion never applies — check that
+#   target/original-*.jar is a few kilobytes, not ~138 MB.
+#
+#   The architecture is handled automatically: the image takes the library matching the platform it
+#   is being built for, so `docker build --platform linux/amd64` and a native arm64 build both get
+#   the right one without extra arguments.
+#
+#   For the Jena flavour, override both arguments together:
+#     docker build --build-arg JAR_FILE=carml-app/carml-app-jena/target/carml-jar-jena-*.jar \
+#                  --build-arg NATIVE_DIR=carml-app/carml-app-jena/target/native -t carml .
 #
 # Usage:
 #   docker run -v /path/to/data:/data carml map -m /data/mapping.ttl -F nt
@@ -39,6 +57,21 @@ RUN microdnf install -y findutils && microdnf clean all
 # Copy application JAR
 ARG JAR_FILE
 COPY ${JAR_FILE} /app/app.jar
+
+# DuckDB's JNI library, which the `slim` build leaves out of the jar. It has to keep its original
+# name and sit in the jar's own directory: the driver derives the file name from os.name/os.arch and
+# resolves it against the directory the jar was loaded from, so no JVM flag is involved.
+#
+# TARGETARCH is set by BuildKit and takes exactly the values DuckDB uses in its file names (amd64,
+# arm64), so the right library is picked for the image being built rather than for whoever is
+# building it. Hardcoding amd64 here silently produced an arm64 image carrying an amd64 library.
+#
+# NATIVE_DIR has to name the same flavour as JAR_FILE — override both together, or neither. The
+# libraries are identical across flavours (they come from the same dependency), but the directory
+# only exists for a flavour that was actually built with -Pslim.
+ARG TARGETARCH
+ARG NATIVE_DIR=carml-app/carml-app-rdf4j/target/native
+COPY ${NATIVE_DIR}/libduckdb_java.so_linux_${TARGETARCH} /app/
 
 # Arrow memory access requires --add-opens for Java 17+
 ENV JAVA_TOOL_OPTIONS="--add-opens=java.base/java.nio=ALL-UNNAMED"
