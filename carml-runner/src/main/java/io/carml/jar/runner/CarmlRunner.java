@@ -9,7 +9,11 @@ import io.carml.jar.runner.option.OutputRdfFormats;
 import io.carml.jar.runner.output.OutputHandler;
 import io.carml.jar.runner.prefix.DefaultNamespacePrefixMapper;
 import java.io.PrintWriter;
-import java.util.*;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.ServiceLoader;
+import java.util.Set;
 import picocli.CommandLine;
 
 /**
