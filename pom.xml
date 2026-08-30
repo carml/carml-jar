@@ -144,6 +144,11 @@
             </dependency>
             <dependency>
                 <groupId>io.carml</groupId>
+                <artifactId>carml-logical-view</artifactId>
+                <version>${carml.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.carml</groupId>
                 <artifactId>carml-logical-view-duckdb</artifactId>
                 <version>${carml.version}</version>
             </dependency>
@@ -332,8 +337,11 @@
                     <version>3.5.6</version>
                     <configuration>
                         <!-- dependent on https://github.com/stefanbirkner/system-lambda/issues/27 -->
+                        <!-- Arrow's off-heap access in the in-process-db evaluator needs the java.nio open
+                             on Java 17+, the same flag the CLI documents for `java -jar`. Without it any
+                             test that maps through that evaluator dies on startup. -->
                         <argLine>
-                            -Djava.security.manager=allow
+                            -Djava.security.manager=allow --add-opens=java.base/java.nio=ALL-UNNAMED
                         </argLine>
                     </configuration>
                 </plugin>
@@ -450,6 +458,14 @@
                                 <transformers>
                                     <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                         <mainClass>${shade.mainClass}</mainClass>
+                                        <manifestEntries>
+                                            <!-- Arrow's off-heap access in the in-process-db evaluator needs java.nio
+                                                 open on Java 17+. Honoured by `java -jar`, which is how the CLI is
+                                                 run outside Docker; without it the byte pipeline dies on
+                                                 MemoryUtil.<clinit> while the direct path, which uses plain JDBC,
+                                                 keeps working — so the two output paths would stop agreeing. -->
+                                            <Add-Opens>java.base/java.nio</Add-Opens>
+                                        </manifestEntries>
                                     </transformer>
                                     <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                 </transformers>

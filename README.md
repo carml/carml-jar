@@ -42,7 +42,8 @@ Usage:  map [-hVPvS] [-F=<outputRdfFormat>] [-o=<outputPath>]
             [-E=<evaluatorMode>] [--spill-to-disk]
             [--in-process-db-memory=<inProcessDbMemory>]
             [--reactive-spill-threshold=<reactiveSpillThreshold>]
-            [--dedup=<dedup>] [--metrics[=<metricsEndpoint>]]
+            [--dedup=<dedup>] [--direct-serialization=<directSerialization>]
+            [--metrics[=<metricsEndpoint>]]
             (-m=<mappingFiles> [-m=<mappingFiles>]...
             [-f=<mappingFileRdfFormat>] [-r=<relativeSourceLocation>])
   -h, --help                 Show this help message and exit.
@@ -171,6 +172,26 @@ Usage:  map [-hVPvS] [-F=<outputRdfFormat>] [-o=<outputPath>]
                                distinct on the assembled output.
                                Catches cross-TriplesMap duplicate triples;
                                memory grows with distinct output size.
+      --direct-serialization=<directSerialization>
+                             Whether the in-process database may write the
+                               output itself.
+                             auto: Do so when the whole mapping qualifies
+                               (default). All six must hold:
+                               (1) an output file (-o), (2) nt/nq output, not
+                               pretty, (3) no --limit,
+                               (4) no logical targets, (5) --dedup other than
+                               full, (6) an evaluator mode
+                               that permits the in-process DB. The mapping
+                               itself must also be expressible
+                               in SQL, and even then the run can still fall
+                               back once the data is seen: on
+                               a value a guard rejects, or a source column that
+                               is not a plain string.
+                               Every fallback is silent; run with -v to see
+                               which one it was.
+                             off: Always produce output through the mapping
+                               engine. Logs nothing about the
+                               path not taken, since it was not on offer.
       --metrics[=<metricsEndpoint>]
                              Push execution metrics to a Prometheus Pushgateway
                                after mapping completes.
@@ -256,6 +277,53 @@ The following exit codes are returned on exit.
 * `0`: success
 * `1`: "failure" when running the command
 * `2`: command line usage error
+
+#### Direct serialization
+
+For the shapes it can prove safe, the in-process database writes the output file itself: one SQL
+query per run produces the N-Triples or N-Quads lines and `COPY TO` writes them, so no RDF terms are
+built in Java at all. It is on by default (`--direct-serialization=auto`).
+
+Six conditions come from how the run was invoked, and all must hold:
+
+1. an output file (`-o`) — there is no statement stream to write to `stdout`;
+2. `nt` or `nq` output, not pretty-printed;
+3. no `--limit`;
+4. no logical targets;
+5. `--dedup` other than `full`;
+6. an evaluator mode that permits the in-process database (not `-E reactive`).
+
+Conditions 3–5 are not gaps: each operates on the assembled statement stream this path does not
+produce.
+
+A seventh condition comes from the mapping: every term map's SQL form must provably be the same
+string the mapping engine would build. Constants, plain reference literals, and templates over plain
+string columns qualify; FnO functions, typed source columns, `rml:parentTriplesMap`, RML-star,
+`rml:gather` and dynamic language or datatype maps do not. This is decided per mapping and is
+**all-or-nothing**: one TriplesMap the query cannot produce sends the whole run through the mapping
+engine.
+
+Even a mapping that qualifies can still fall back once the data is read — on a value a conservative
+guard rejects, or on a source column that turns out not to be a plain string. Both are safe by
+construction: they cost a slower run, never different output.
+
+Falling back is silent and costs only speed — the output is identical either way, which the build
+asserts by running both paths over the same fixtures and comparing the RDF and the line counts. Run
+with `-v` to see, per run, which path was taken and why. `--direct-serialization=off` forces the
+mapping engine and is the escape hatch if the two paths ever disagree; it logs nothing, since the
+path was not on offer.
+
+The restriction exists because RML requires the *canonical lexical form* of a literal whose value
+comes from a typed column, and SQL cannot generally produce it. A column of plain strings has no such
+form to canonicalize, which is what makes the CSV shapes eligible.
+
+**JVM requirement for the mapping engine.** The mapping engine reads the in-process database through
+Arrow, which needs `java.nio` opened on Java 17+. The executable jar carries `Add-Opens:
+java.base/java.nio` in its manifest, so `java -jar carml-jar-X.jar …` needs nothing extra, and the
+Docker image sets it via `JAVA_TOOL_OPTIONS`. A launcher that bypasses the manifest — running from a
+classpath with `-cp` rather than `-jar` — must pass
+`--add-opens=java.base/java.nio=ALL-UNNAMED` itself; without it the mapping engine cannot read that
+database, while direct serialization, which uses plain JDBC, still can.
 
 ### Using `stdin`
 It is possible to map a data source provided via `stdin`. In this case the

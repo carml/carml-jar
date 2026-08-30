@@ -38,6 +38,8 @@ public final class OptionOrder {
 
   public static final int DEDUP_ORDER = 148;
 
+  public static final int DIRECT_SERIALIZATION_ORDER = 149;
+
   public static final int METRICS_ORDER = 150;
 
   public static final int SOURCE_ROWS_ORDER = 200;

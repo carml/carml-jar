@@ -70,6 +70,26 @@ public final class PlanReporter {
     for (var view : analysis.views()) {
       reportView(view);
     }
+
+    reportDirectSerializationSummary(analysis);
+  }
+
+  /**
+   * Direct serialization is all-or-nothing across the run, so a per-view column reading "eligible"
+   * for all but one TriplesMap would otherwise suggest that all but one will take it. None will.
+   */
+  private void reportDirectSerializationSummary(MappingAnalysis analysis) {
+    var ineligible = analysis.views()
+        .stream()
+        .filter(view -> view.directSerialization()
+            .startsWith("no"))
+        .map(ViewAnalysis::triplesMapName)
+        .toList();
+
+    if (!ineligible.isEmpty()) {
+      out.println();
+      out.printf("  Direct serialization: not taken — %s ineligible (all-or-nothing)%n", String.join(", ", ineligible));
+    }
   }
 
   private void reportView(ViewAnalysis view) {
@@ -89,6 +109,7 @@ public final class PlanReporter {
     out.printf("    Dedup: %s%n", view.dedupStrategy()
         .toUpperCase());
     out.printf("    In-process DB compatible: %s%n", view.inProcessDbCompatible() ? "Yes" : "No");
+    out.printf("    Direct serialization: %s%n", view.directSerialization());
     out.printf("    → %s%n", view.recommendedEvaluator());
   }
 

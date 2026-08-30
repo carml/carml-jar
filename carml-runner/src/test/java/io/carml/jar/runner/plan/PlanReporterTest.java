@@ -90,6 +90,22 @@ class PlanReporterTest {
   }
 
   @Nested
+  class DirectSerialization {
+
+    @Test
+    void report_statesDirectSerializationEligibilityPerView() {
+      var analysis = analysisWithViews(view("TM1", "1", "in-process-db"));
+
+      var output = report(analysis);
+
+      assertThat(output).contains("Direct serialization: " + DIRECT_SERIALIZATION);
+      assertThat(output.lines()
+          .filter(line -> line.contains("Direct serialization:"))
+          .count()).isEqualTo(1);
+    }
+  }
+
+  @Nested
   class SpillToDisk {
 
     @Test
@@ -195,20 +211,22 @@ class PlanReporterTest {
     return new MappingAnalysis(sources, List.of(views));
   }
 
+  private static final String DIRECT_SERIALIZATION = "eligible for nt, nq (assuming plain string source columns)";
+
   private static SourceAnalysis source(String id, String name, Long rows) {
     return new SourceAnalysis(id, name, "CSV", "CSV", name, rows);
   }
 
   private static ViewAnalysis view(String name, String sourceId, String evaluator) {
     return new ViewAnalysis(name, sourceId, 5, 3, NO_JOINS, NO_ANNOTATIONS, NO_DECOMPOSITION, "none", true, evaluator,
-        List.of());
+        List.of(), DIRECT_SERIALIZATION);
   }
 
   private static ViewAnalysis viewWithJoins(String name, String sourceId, String evaluator, int leftJoins,
       int innerJoins) {
     var joins = new JoinInfo(leftJoins, innerJoins, false);
     return new ViewAnalysis(name, sourceId, 5, 3, joins, NO_ANNOTATIONS, NO_DECOMPOSITION, "none", true, evaluator,
-        List.of());
+        List.of(), DIRECT_SERIALIZATION);
   }
 
   private static String report(MappingAnalysis analysis) {

@@ -2,6 +2,12 @@ package io.carml.jar.runner.plan;
 
 import io.carml.engine.ResolvedMapping;
 import io.carml.logicalview.DedupStrategy;
+import io.carml.logicalview.directserialization.DirectPlanRequest;
+import io.carml.logicalview.directserialization.DirectPlanResult;
+import io.carml.logicalview.directserialization.DirectSerializationPlanner;
+import io.carml.logicalview.directserialization.FieldKind;
+import io.carml.logicalview.directserialization.IneligibilityReason;
+import io.carml.logicalview.directserialization.OutputFormat;
 import io.carml.model.DatabaseSource;
 import io.carml.model.Field;
 import io.carml.model.FilePath;
@@ -21,7 +27,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.eclipse.rdf4j.model.Resource;
 
@@ -56,23 +64,17 @@ public final class MappingAnalyzer {
                     .innerJoinCount() > 0;
             // Find max row count across join parent sources
             Long maxJoinRows = null;
-            var anyParentUnknown = false;
             for (var parentId : v.joinParentSourceIds()) {
               var parentSource = sourceById.get(parentId);
               var parentRows = parentSource != null ? parentSource.estimatedRows() : null;
-              if (parentRows == null) {
-                anyParentUnknown = true;
-              } else if (maxJoinRows == null || parentRows > maxJoinRows) {
+              if (parentRows != null && (maxJoinRows == null || parentRows > maxJoinRows)) {
                 maxJoinRows = parentRows;
               }
-            }
-            if (anyParentUnknown && maxJoinRows == null) {
-              maxJoinRows = null;
             }
             var rec = recommendEvaluator(v.inProcessDbCompatible(), hasJoins, rows, maxJoinRows);
             return new ViewAnalysis(v.triplesMapName(), v.sourceId(), v.fieldCount(), v.pomCount(), v.joins(),
                 v.annotations(), v.decomposition(), v.dedupStrategy(), v.inProcessDbCompatible(), rec,
-                v.joinParentSourceIds());
+                v.joinParentSourceIds(), v.directSerialization());
           })
           .toList();
 
@@ -90,7 +92,7 @@ public final class MappingAnalyzer {
 
   public record ViewAnalysis(String triplesMapName, String sourceId, int fieldCount, int pomCount, JoinInfo joins,
       AnnotationInfo annotations, DecompositionInfo decomposition, String dedupStrategy, boolean inProcessDbCompatible,
-      String recommendedEvaluator, List<String> joinParentSourceIds) {
+      String recommendedEvaluator, List<String> joinParentSourceIds, String directSerialization) {
   }
 
   public record JoinInfo(int leftJoinCount, int innerJoinCount, boolean hasCrossSourceJoins) {
@@ -282,10 +284,10 @@ public final class MappingAnalyzer {
           .getAsResource() : null;
       var inProcessDbCompatible = isInProcessDbCompatible(refIri, ls);
 
-      var hasJoins = effectiveView.getLeftJoins()
-          .size() > 0
-          || effectiveView.getInnerJoins()
-              .size() > 0;
+      var hasJoins = !effectiveView.getLeftJoins()
+          .isEmpty()
+          || !effectiveView.getInnerJoins()
+              .isEmpty();
       var sourceRows = sourceAnalysis != null ? sourceAnalysis.estimatedRows() : null;
 
       // For join decisions, consider the largest source involved (own + parent sources).
@@ -298,12 +300,66 @@ public final class MappingAnalyzer {
       var joinParentSourceIds = collectJoinParentSourceIds(effectiveView, sourceMap);
 
       var tmName = tm.getResourceName();
+      var directSerialization = describeDirectSerialization(mappings);
       views.add(new ViewAnalysis(tmName, sourceId, fieldCount, pomCount, joins, annotations, decomposition,
-          dedupStrategy, inProcessDbCompatible, recommendedEvaluator, joinParentSourceIds));
+          dedupStrategy, inProcessDbCompatible, recommendedEvaluator, joinParentSourceIds, directSerialization));
     }
     return List.copyOf(views);
   }
 
+  /**
+   * Whether the in-process database could write this TriplesMap's statements itself, per output
+   * format.
+   *
+   * <p>
+   * A mapping-shape verdict only. The plan command opens no data source, so the field types are
+   * assumed to be the plain string columns a CSV source yields; a run re-checks that against the
+   * compiled view and falls back where it does not hold. So this can say yes and the run still not
+   * take it — never the other way round.
+   */
+  private static String describeDirectSerialization(List<ResolvedMapping> mappings) {
+    var planner = DirectSerializationPlanner.create();
+    var eligibleFormats = new ArrayList<String>();
+    var reasons = new LinkedHashSet<String>();
+
+    for (var format : List.of(OutputFormat.NTRIPLES, OutputFormat.NQUADS)) {
+      var results = mappings.stream()
+          .map(mapping -> planner.plan(directPlanRequest(mapping, format)))
+          .toList();
+      if (results.stream()
+          .allMatch(DirectPlanResult::isEligible)) {
+        eligibleFormats.add(format == OutputFormat.NQUADS ? "nq" : "nt");
+      } else {
+        results.stream()
+            .flatMap(result -> result.ineligibilities()
+                .stream())
+            .map(ineligibility -> humanReadable(ineligibility.reason()))
+            .forEach(reasons::add);
+      }
+    }
+
+    if (eligibleFormats.isEmpty()) {
+      return "no — %s".formatted(String.join(", ", reasons));
+    }
+    return "eligible for %s (assuming plain string source columns)".formatted(String.join(", ", eligibleFormats));
+  }
+
+  /**
+   * {@code FUNCTION_VALUED_TERM_MAP} reads as an internal identifier in a report meant for a user.
+   */
+  private static String humanReadable(IneligibilityReason reason) {
+    return reason.name()
+        .toLowerCase(Locale.ROOT)
+        .replace('_', ' ');
+  }
+
+  private static DirectPlanRequest directPlanRequest(ResolvedMapping mapping, OutputFormat format) {
+    var activePoms = mapping.getActivePredicateObjectMaps();
+    return new DirectPlanRequest(mapping.getOriginalTriplesMap(), mapping.getEffectiveView(),
+        mapping.getEvaluationContext(), activePoms.isEmpty() ? mapping.getOriginalTriplesMap()
+            .getPredicateObjectMaps() : activePoms,
+        format, fieldName -> FieldKind.VARCHAR, mapping.emitsClassTriples());
+  }
 
   private static JoinInfo analyzeJoins(LogicalView view) {
     var leftJoins = view.getLeftJoins()

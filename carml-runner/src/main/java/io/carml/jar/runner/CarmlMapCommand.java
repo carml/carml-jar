@@ -14,6 +14,7 @@ import io.carml.engine.target.TargetWriter;
 import io.carml.engine.target.TargetWriterFactory;
 import io.carml.jar.runner.input.ModelLoader;
 import io.carml.jar.runner.option.DedupOption;
+import io.carml.jar.runner.option.DirectSerializationOption;
 import io.carml.jar.runner.option.EvaluatorMode;
 import io.carml.jar.runner.option.LoggingOptions;
 import io.carml.jar.runner.option.MappingFileOptions;
@@ -24,6 +25,8 @@ import io.carml.jar.runner.prefix.NamespacePrefixMapper;
 import io.carml.jar.runner.prefix.PrefixMappingException;
 import io.carml.logicalview.InMemoryJoinExecutorFactory;
 import io.carml.logicalview.JoinExecutorFactory;
+import io.carml.logicalview.directserialization.DirectSerializationOutcome;
+import io.carml.logicalview.directserialization.OutputFormat;
 import io.carml.logicalview.duckdb.DuckDbLogicalViewEvaluatorFactory;
 import io.carml.logicalview.join.duckdb.DuckDbJoinExecutorFactory;
 import io.carml.model.FilePath;
@@ -51,6 +54,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -181,6 +185,21 @@ public class CarmlMapCommand implements Callable<Integer> {
   private DedupOption dedup;
 
   @SuppressWarnings("unused")
+  @Option(names = {"--direct-serialization"}, defaultValue = "auto", order = OptionOrder.DIRECT_SERIALIZATION_ORDER,
+      converter = DirectSerializationOption.Converter.class,
+      description = {"Whether the in-process database may write the output itself.",
+          "auto: Do so when the whole mapping qualifies (default). All six must hold:",
+          "  (1) an output file (-o), (2) nt/nq output, not pretty, (3) no --limit,",
+          "  (4) no logical targets, (5) --dedup other than full, (6) an evaluator mode",
+          "  that permits the in-process DB. The mapping itself must also be expressible",
+          "  in SQL, and even then the run can still fall back once the data is seen: on",
+          "  a value a guard rejects, or a source column that is not a plain string.",
+          "  Every fallback is silent; run with -v to see which one it was.",
+          "off: Always produce output through the mapping engine. Logs nothing about the",
+          "  path not taken, since it was not on offer."})
+  private DirectSerializationOption directSerialization;
+
+  @SuppressWarnings("unused")
   @Option(names = {"--metrics"}, order = OptionOrder.METRICS_ORDER, arity = "0..1", fallbackValue = "localhost:9091",
       description = {"Push execution metrics to a Prometheus Pushgateway after mapping completes.",
           "Optionally specify host:port (default: localhost:9091).",
@@ -245,7 +264,8 @@ public class CarmlMapCommand implements Callable<Integer> {
 
       if (logicalTargets.isEmpty()) {
         var rmlMapper = prepareMapper(mapping, duckDbFactory, metricsObserver, null);
-        long nrOfStatements = useBytesPipeline() ? handleByteOutput(rmlMapper) : handleOutput(map(rmlMapper));
+        long nrOfStatements =
+            useBytesPipeline() ? handleByteOutput(rmlMapper, duckDbFactory != null) : handleOutput(map(rmlMapper));
         LOG.info("Generated {} statements.", nrOfStatements);
       } else {
         // Observed- and written- counts are logged inside runRoutedMapping where the router state
@@ -403,9 +423,22 @@ public class CarmlMapCommand implements Callable<Integer> {
     return OutputHandler.BYTE_STREAMING_FORMATS.contains(format) && !outputOptions.isPretty();
   }
 
-  private long handleByteOutput(RdfRmlMapper rmlMapper) {
+  /** Marker for the run having been produced by the in-process database rather than the engine. */
+  static final String DIRECT_SERIALIZATION_USED =
+      "Direct serialization used: the in-process database produced the output on its own.";
+
+  /** Marker for a direct-serialization attempt that was not taken; the reason is at DEBUG. */
+  static final String DIRECT_SERIALIZATION_NOT_TAKEN =
+      "Direct serialization not taken; producing output through the mapping engine.";
+
+  private long handleByteOutput(RdfRmlMapper rmlMapper, boolean inProcessDbAvailable) {
     var format = outputOptions.getOutputRdfFormat();
     var limit = outputOptions.getLimit();
+
+    var directCount = tryDirectSerialization(rmlMapper, format, inProcessDbAvailable);
+    if (directCount.isPresent()) {
+      return directCount.getAsLong();
+    }
 
     // The encoder counts the lines it writes, so take the count from it rather than walking the
     // whole output again looking for terminators. The rule is: use the reported count only when
@@ -433,6 +466,97 @@ public class CarmlMapCommand implements Callable<Integer> {
     return outputOptions.getOutputPath()
         .map(outputPath -> outputBytesWithPath(outputPath, limitedBytes, reportedLineCount))
         .orElseGet(() -> outputBytesWithoutPath(limitedBytes, reportedLineCount));
+  }
+
+  /**
+   * Attempts to have the in-process database write the whole output itself, returning the statement
+   * count it reported when it did.
+   *
+   * <p>
+   * Every condition checked here is one the direct path cannot express rather than one it happens not
+   * to support: {@code --limit} and {@code --dedup full} both operate on the assembled statement
+   * stream that this path does not produce, and there is no file to write to when output goes to
+   * stdout. The mapping's own eligibility is decided further down, by the planner.
+   */
+  private OptionalLong tryDirectSerialization(RdfRmlMapper rmlMapper, String format, boolean inProcessDbAvailable) {
+    if (directSerialization != DirectSerializationOption.auto) {
+      // The one silent case, and deliberately so: a user who asked for the mapping engine is not
+      // told about the path they turned off.
+      return OptionalLong.empty();
+    }
+
+    var skipReason = directSerializationSkipReason(inProcessDbAvailable);
+    if (skipReason.isPresent()) {
+      LOG.info(DIRECT_SERIALIZATION_NOT_TAKEN);
+      LOG.debug("Direct serialization not taken (run options): {}", skipReason.get());
+      return OptionalLong.empty();
+    }
+
+    var resolvedPath = resolveOutputPath(outputOptions.getOutputPath()
+        .orElseThrow());
+    var outcome =
+        rmlMapper.tryMapDirectToFile(resolvedPath, "nq".equals(format) ? OutputFormat.NQUADS : OutputFormat.NTRIPLES);
+
+    if (outcome instanceof DirectSerializationOutcome.Written(long statementCount)) {
+      logWritingOutputTo(resolvedPath);
+      LOG.info(DIRECT_SERIALIZATION_USED);
+      return OptionalLong.of(statementCount);
+    }
+
+    LOG.info(DIRECT_SERIALIZATION_NOT_TAKEN);
+    logDirectSerializationFallbackReason(outcome);
+    return OptionalLong.empty();
+  }
+
+  /** Why this run's options rule the direct path out, or empty when they do not. */
+  private Optional<String> directSerializationSkipReason(boolean inProcessDbAvailable) {
+    if (!inProcessDbAvailable) {
+      return Optional.of("the reactive evaluator is selected");
+    }
+    if (outputOptions.getOutputPath()
+        .isEmpty()) {
+      return Optional.of("output goes to stdout");
+    }
+    if (outputOptions.getLimit()
+        .isPresent()) {
+      return Optional.of("--limit is set");
+    }
+    if (dedup == DedupOption.full) {
+      return Optional.of("--dedup full is set");
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * The ways a mapping can fail to qualify are logged apart, because they call for different
+   * responses: the mapping's shape, the data in it, or the types the source declares.
+   */
+  private static void logDirectSerializationFallbackReason(DirectSerializationOutcome outcome) {
+    if (!LOG.isDebugEnabled()) {
+      return;
+    }
+    switch (outcome) {
+      case DirectSerializationOutcome.Ineligible ineligible -> {
+        LOG.debug("Direct serialization not taken (mapping shape): {}", ineligible.ineligibilities());
+      }
+      case DirectSerializationOutcome.GuardViolated guardViolated -> {
+        LOG.debug("Direct serialization not taken (data fails a guard): {} on field '{}', violated by {} row(s)",
+            guardViolated.guard()
+                .kind(),
+            guardViolated.guard()
+                .fieldName(),
+            guardViolated.offendingRowCount());
+      }
+      case DirectSerializationOutcome.Refused refused -> {
+        LOG.debug("Direct serialization not taken (source schema): {}", refused.reason());
+      }
+      case DirectSerializationOutcome.Unavailable unavailable -> {
+        LOG.debug("Direct serialization not taken (no in-process database): {}", unavailable.reason());
+      }
+      // Listed so a new variant is a compile error here; the caller returns before this on Written.
+      case DirectSerializationOutcome.Written ignored -> {
+      }
+    }
   }
 
   private static Path resolveOutputPath(Path outputPath) {
