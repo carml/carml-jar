@@ -10,8 +10,10 @@ import io.carml.jar.runner.option.OutputRdfFormats;
 import io.carml.jar.runner.output.OutputHandler;
 import io.carml.jar.runner.prefix.DefaultNamespacePrefixMapper;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -122,6 +124,44 @@ class CarmlMapCommandDirectSerializationTest {
   private static final String XML = """
       <transport><bus id="1"/><bus id="2"/></transport>
       """;
+
+  /**
+   * The eligible shape again, over a source whose one id the IRI-safe encoder would have to rewrite.
+   * Only the data differs, so only the data can be what refuses the run.
+   */
+  private static final String GUARD_VIOLATING_CSV = """
+      id,name,tenant
+      1,Alice,acme
+      has space,Bob,globex
+      """;
+
+  /**
+   * A field whose column carries its own type. Nothing about the mapping's shape says so — the run
+   * can only find out by describing the compiled view against the database.
+   */
+  private static final String TYPED_SOURCE_MAPPING = """
+      @prefix rml: <http://w3id.org/rml/> .
+      @prefix ql: <http://semweb.mmlab.be/ns/ql#> .
+      @prefix ex: <http://example.org/> .
+
+      ex:PersonSource a rml:LogicalSource ;
+        rml:source [ a rml:RelativePathSource ; rml:root rml:MappingDirectory ; rml:path "typed.json" ] ;
+        rml:referenceFormulation ql:JSONPath ;
+        rml:iterator "$.people[*]" .
+
+      ex:PersonView a rml:LogicalView ;
+        rml:viewOn ex:PersonSource ;
+        rml:field [ rml:fieldName "id" ; rml:reference "$.id" ] .
+
+      ex:PersonMapping a rml:TriplesMap ;
+        rml:logicalSource ex:PersonView ;
+        rml:subjectMap [ rml:template "http://example.org/person/{id}" ] ;
+        rml:predicateObjectMap [
+          rml:predicate ex:kind ;
+          rml:objectMap [ rml:constant "a person" ] ] .
+      """;
+
+  private static final String TYPED_JSON = "{\"people\":[{\"id\":1.5},{\"id\":2.5}]}";
 
   @TempDir
   Path tempDir;
@@ -256,8 +296,11 @@ class CarmlMapCommandDirectSerializationTest {
 
     assertThat(exitCode).isZero();
     assertThat(appender.messages()).contains(CarmlMapCommand.DIRECT_SERIALIZATION_NOT_TAKEN);
-    assertThat(appender.messages())
-        .anySatisfy(message -> assertThat(message).startsWith("Direct serialization not taken (mapping shape)"));
+    assertThat(appender.messages()).anySatisfy(message -> assertThat(message)
+        .as("the reason a user is sent to -vv for must not read as an internal identifier")
+        .startsWith("Direct serialization not taken (mapping shape)")
+        .contains("multiple predicate maps")
+        .doesNotContain("MULTIPLE_PREDICATE_MAPS"));
     assertThat(Files.readString(output, StandardCharsets.UTF_8)).contains("http://example.org/label");
   }
 
@@ -293,6 +336,87 @@ class CarmlMapCommandDirectSerializationTest {
         .contains("Direct serialization not taken (run options): --limit is set");
     assertThat(Files.readString(tempDir.resolve("limited.nt"), StandardCharsets.UTF_8)
         .lines()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("data that fails a guard falls back, naming the guard, the field and the row count")
+  void mapCommand_fallsBack_whenTheDataFailsAGuard() throws Exception {
+    Files.writeString(tempDir.resolve("people.csv"), GUARD_VIOLATING_CSV, StandardCharsets.UTF_8);
+    var mapping = writeMapping("eligible.rml.ttl", ELIGIBLE_MAPPING);
+    var output = tempDir.resolve("guarded.nt");
+
+    var exitCode =
+        commandLine.execute("map", "-m", mapping.toString(), "-rsl", tempDir.toString(), "-o", output.toString());
+
+    assertThat(exitCode).isZero();
+    assertThat(appender.messages()).doesNotContain(CarmlMapCommand.DIRECT_SERIALIZATION_USED)
+        .contains(CarmlMapCommand.DIRECT_SERIALIZATION_NOT_TAKEN)
+        .contains("Direct serialization not taken (data fails a guard): IRI_SAFE_ASCII on field 'id', "
+            + "violated by 1 row(s)");
+    assertThat(Files.readString(output, StandardCharsets.UTF_8))
+        .as("the engine encodes what the guard refused to concatenate")
+        .contains("http://example.org/person/has%20space");
+  }
+
+  @Test
+  @DisplayName("a source column that is not a plain string falls back with the mapping-shape reason")
+  void mapCommand_fallsBack_forATypedSourceColumn() throws Exception {
+    Files.writeString(tempDir.resolve("typed.json"), TYPED_JSON, StandardCharsets.UTF_8);
+    var mapping = writeMapping("typed.rml.ttl", TYPED_SOURCE_MAPPING);
+    var output = tempDir.resolve("typed.nt");
+
+    var exitCode =
+        commandLine.execute("map", "-m", mapping.toString(), "-rsl", tempDir.toString(), "-o", output.toString());
+
+    assertThat(exitCode).isZero();
+    assertThat(appender.messages()).doesNotContain(CarmlMapCommand.DIRECT_SERIALIZATION_USED)
+        .contains(CarmlMapCommand.DIRECT_SERIALIZATION_NOT_TAKEN);
+    assertThat(appender.messages())
+        .anySatisfy(message -> assertThat(message).startsWith("Direct serialization not taken (mapping shape)")
+            .contains("unknown field type"));
+    assertThat(Files.readString(output, StandardCharsets.UTF_8))
+        .as("the engine canonicalizes the typed value into the subject the direct path declined to build")
+        .contains("http://example.org/person/1.5E0");
+  }
+
+  @Test
+  @DisplayName("output on stdout leaves no file for the database to write, so the path is not attempted")
+  void mapCommand_usesTheEngine_whenOutputGoesToStdout() throws Exception {
+    var mapping = writeMapping("eligible.rml.ttl", ELIGIBLE_MAPPING);
+    var captured = new ByteArrayOutputStream();
+    var originalOut = System.out;
+
+    int exitCode;
+    try (var replacement = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
+      System.setOut(replacement);
+      exitCode = commandLine.execute("map", "-m", mapping.toString(), "-rsl", tempDir.toString());
+    } finally {
+      System.setOut(originalOut);
+    }
+
+    assertThat(exitCode).isZero();
+    assertThat(appender.messages()).doesNotContain(CarmlMapCommand.DIRECT_SERIALIZATION_USED)
+        .contains(CarmlMapCommand.DIRECT_SERIALIZATION_NOT_TAKEN)
+        .contains("Direct serialization not taken (run options): output goes to stdout");
+    assertThat(captured.toString(StandardCharsets.UTF_8))
+        .as("the engine must still have produced the output the direct path declined to write")
+        .contains("http://example.org/person/1");
+  }
+
+  @Test
+  @DisplayName("--dedup full deduplicates a statement stream the direct path does not produce")
+  void mapCommand_usesTheEngine_whenDedupIsFull() throws Exception {
+    var mapping = writeMapping("eligible.rml.ttl", ELIGIBLE_MAPPING);
+    var output = tempDir.resolve("dedup.nt");
+
+    var exitCode = commandLine.execute("map", "-m", mapping.toString(), "-rsl", tempDir.toString(), "-o",
+        output.toString(), "--dedup", "full");
+
+    assertThat(exitCode).isZero();
+    assertThat(appender.messages()).doesNotContain(CarmlMapCommand.DIRECT_SERIALIZATION_USED)
+        .contains(CarmlMapCommand.DIRECT_SERIALIZATION_NOT_TAKEN)
+        .contains("Direct serialization not taken (run options): --dedup full is set");
+    assertThat(Files.readString(output, StandardCharsets.UTF_8)).contains("http://example.org/person/1");
   }
 
   // --- Helpers ---

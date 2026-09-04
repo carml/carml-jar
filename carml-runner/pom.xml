@@ -26,6 +26,10 @@
         </dependency>
         <dependency>
             <groupId>io.carml</groupId>
+            <artifactId>carml-commons</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.carml</groupId>
             <artifactId>carml-engine</artifactId>
         </dependency>
         <dependency>
@@ -51,6 +55,10 @@
         <dependency>
             <groupId>io.carml</groupId>
             <artifactId>carml-logical-view-join-duckdb</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.carml</groupId>
+            <artifactId>carml-model</artifactId>
         </dependency>
         <dependency>
             <groupId>io.carml</groupId>

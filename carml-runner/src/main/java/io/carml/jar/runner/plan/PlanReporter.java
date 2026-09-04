@@ -79,16 +79,21 @@ public final class PlanReporter {
    * for all but one TriplesMap would otherwise suggest that all but one will take it. None will.
    */
   private void reportDirectSerializationSummary(MappingAnalysis analysis) {
-    var ineligible = analysis.views()
-        .stream()
-        .filter(view -> view.directSerialization()
-            .startsWith("no"))
-        .map(ViewAnalysis::triplesMapName)
-        .toList();
+    // Reported per format: a named graph map is eligible for nq and not for nt, so one verdict
+    // across both would stay silent about the run that actually falls back.
+    for (var format : List.of("nt", "nq")) {
+      var ineligible = analysis.views()
+          .stream()
+          .filter(view -> !view.directSerializationEligibleFormats()
+              .contains(format))
+          .map(ViewAnalysis::triplesMapName)
+          .toList();
 
-    if (!ineligible.isEmpty()) {
-      out.println();
-      out.printf("  Direct serialization: not taken — %s ineligible (all-or-nothing)%n", String.join(", ", ineligible));
+      if (!ineligible.isEmpty()) {
+        out.println();
+        out.printf("  Direct serialization (%s): not taken — %s ineligible (all-or-nothing)%n", format,
+            String.join(", ", ineligible));
+      }
     }
   }
 

@@ -21,6 +21,7 @@ import io.carml.jar.runner.option.MappingFileOptions;
 import io.carml.jar.runner.option.OptionOrder;
 import io.carml.jar.runner.option.OutputOptions;
 import io.carml.jar.runner.output.OutputHandler;
+import io.carml.jar.runner.plan.MappingAnalyzer;
 import io.carml.jar.runner.prefix.NamespacePrefixMapper;
 import io.carml.jar.runner.prefix.PrefixMappingException;
 import io.carml.logicalview.InMemoryJoinExecutorFactory;
@@ -194,7 +195,7 @@ public class CarmlMapCommand implements Callable<Integer> {
           "  that permits the in-process DB. The mapping itself must also be expressible",
           "  in SQL, and even then the run can still fall back once the data is seen: on",
           "  a value a guard rejects, or a source column that is not a plain string.",
-          "  Every fallback is silent; run with -v to see which one it was.",
+          "  Every fallback is silent; run with -vv to see which one it was.",
           "off: Always produce output through the mapping engine. Logs nothing about the",
           "  path not taken, since it was not on offer."})
   private DirectSerializationOption directSerialization;
@@ -431,6 +432,15 @@ public class CarmlMapCommand implements Callable<Integer> {
   static final String DIRECT_SERIALIZATION_NOT_TAKEN =
       "Direct serialization not taken; producing output through the mapping engine.";
 
+  /**
+   * The output format each byte-streaming format name asks the direct path for. Deliberately a lookup
+   * rather than a default: a name added to {@link OutputHandler#BYTE_STREAMING_FORMATS} without an
+   * entry here declines the direct path, where a default would silently write N-Triples for an
+   * N-Quads run and drop every graph term.
+   */
+  private static final Map<String, OutputFormat> DIRECT_OUTPUT_FORMATS =
+      Map.of("nt", OutputFormat.NTRIPLES, "nq", OutputFormat.NQUADS);
+
   private long handleByteOutput(RdfRmlMapper rmlMapper, boolean inProcessDbAvailable) {
     var format = outputOptions.getOutputRdfFormat();
     var limit = outputOptions.getLimit();
@@ -485,17 +495,20 @@ public class CarmlMapCommand implements Callable<Integer> {
       return OptionalLong.empty();
     }
 
+    var outputFormat = DIRECT_OUTPUT_FORMATS.get(format);
+    if (outputFormat == null) {
+      return declineDirectSerialization(
+          runOptionDecline("output format '%s' has no direct-path encoder".formatted(format)));
+    }
+
     var skipReason = directSerializationSkipReason(inProcessDbAvailable);
     if (skipReason.isPresent()) {
-      LOG.info(DIRECT_SERIALIZATION_NOT_TAKEN);
-      LOG.debug("Direct serialization not taken (run options): {}", skipReason.get());
-      return OptionalLong.empty();
+      return declineDirectSerialization(runOptionDecline(skipReason.get()));
     }
 
     var resolvedPath = resolveOutputPath(outputOptions.getOutputPath()
         .orElseThrow());
-    var outcome =
-        rmlMapper.tryMapDirectToFile(resolvedPath, "nq".equals(format) ? OutputFormat.NQUADS : OutputFormat.NTRIPLES);
+    var outcome = rmlMapper.tryMapDirectToFile(resolvedPath, outputFormat);
 
     if (outcome instanceof DirectSerializationOutcome.Written(long statementCount)) {
       logWritingOutputTo(resolvedPath);
@@ -503,9 +516,21 @@ public class CarmlMapCommand implements Callable<Integer> {
       return OptionalLong.of(statementCount);
     }
 
+    return declineDirectSerialization(declineOf(outcome));
+  }
+
+  /** Why a run did not take the direct path: the kind of cause, and the cause. */
+  private record Decline(String category, String reason) {
+  }
+
+  private static OptionalLong declineDirectSerialization(Decline decline) {
     LOG.info(DIRECT_SERIALIZATION_NOT_TAKEN);
-    logDirectSerializationFallbackReason(outcome);
+    LOG.debug("Direct serialization not taken ({}): {}", decline.category(), decline.reason());
     return OptionalLong.empty();
+  }
+
+  private static Decline runOptionDecline(String reason) {
+    return new Decline("run options", reason);
   }
 
   /** Why this run's options rule the direct path out, or empty when they do not. */
@@ -528,43 +553,40 @@ public class CarmlMapCommand implements Callable<Integer> {
   }
 
   /**
-   * The ways a mapping can fail to qualify are logged apart, because they call for different
-   * responses: the mapping's shape, the data in it, or the types the source declares.
+   * The ways a mapping can fail to qualify are kept apart, because they call for different responses:
+   * the mapping's shape, the data in it, or the types the source declares.
    */
-  private static void logDirectSerializationFallbackReason(DirectSerializationOutcome outcome) {
-    if (!LOG.isDebugEnabled()) {
-      return;
-    }
-    switch (outcome) {
-      case DirectSerializationOutcome.Ineligible ineligible -> {
-        LOG.debug("Direct serialization not taken (mapping shape): {}", ineligible.ineligibilities());
-      }
-      case DirectSerializationOutcome.GuardViolated guardViolated -> {
-        LOG.debug("Direct serialization not taken (data fails a guard): {} on field '{}', violated by {} row(s)",
-            guardViolated.guard()
-                .kind(),
-            guardViolated.guard()
-                .fieldName(),
-            guardViolated.offendingRowCount());
-      }
-      case DirectSerializationOutcome.Refused refused -> {
-        LOG.debug("Direct serialization not taken (source schema): {}", refused.reason());
-      }
-      case DirectSerializationOutcome.Unavailable unavailable -> {
-        LOG.debug("Direct serialization not taken (no in-process database): {}", unavailable.reason());
-      }
+  private static Decline declineOf(DirectSerializationOutcome outcome) {
+    return switch (outcome) {
+      case DirectSerializationOutcome.Ineligible ineligible -> new Decline("mapping shape", ineligible.ineligibilities()
+          .stream()
+          .map(MappingAnalyzer::humanReadable)
+          .toList()
+          .toString());
+      case DirectSerializationOutcome.GuardViolated guardViolated -> new Decline("data fails a guard",
+          "%s on field '%s', violated by %d row(s)".formatted(guardViolated.guard()
+              .kind(),
+              guardViolated.guard()
+                  .fieldName(),
+              guardViolated.offendingRowCount()));
+      case DirectSerializationOutcome.Refused refused -> new Decline("source schema", refused.reason());
+      case DirectSerializationOutcome.Unavailable noDb -> new Decline("no in-process database", noDb.reason());
       // Listed so a new variant is a compile error here; the caller returns before this on Written.
-      case DirectSerializationOutcome.Written ignored -> {
-      }
-    }
+      case DirectSerializationOutcome.Written written -> new Decline("written", "reached the decline path");
+    };
   }
 
   private static Path resolveOutputPath(Path outputPath) {
     if (Files.isDirectory(outputPath)) {
       outputPath = outputPath.resolve("output");
     }
+    // A bare relative filename has no parent, and there is nothing to create for it.
+    var parent = outputPath.getParent();
+    if (parent == null) {
+      return outputPath;
+    }
     try {
-      Files.createDirectories(outputPath.getParent());
+      Files.createDirectories(parent);
     } catch (IOException e) {
       throw new CarmlJarException("Error creating directory %s".formatted(outputPath), e);
     }

@@ -6,6 +6,7 @@ import io.carml.logicalview.directserialization.DirectPlanRequest;
 import io.carml.logicalview.directserialization.DirectPlanResult;
 import io.carml.logicalview.directserialization.DirectSerializationPlanner;
 import io.carml.logicalview.directserialization.FieldKind;
+import io.carml.logicalview.directserialization.Ineligibility;
 import io.carml.logicalview.directserialization.IneligibilityReason;
 import io.carml.logicalview.directserialization.OutputFormat;
 import io.carml.model.DatabaseSource;
@@ -74,7 +75,7 @@ public final class MappingAnalyzer {
             var rec = recommendEvaluator(v.inProcessDbCompatible(), hasJoins, rows, maxJoinRows);
             return new ViewAnalysis(v.triplesMapName(), v.sourceId(), v.fieldCount(), v.pomCount(), v.joins(),
                 v.annotations(), v.decomposition(), v.dedupStrategy(), v.inProcessDbCompatible(), rec,
-                v.joinParentSourceIds(), v.directSerialization());
+                v.joinParentSourceIds(), v.directSerialization(), v.directSerializationEligibleFormats());
           })
           .toList();
 
@@ -90,9 +91,15 @@ public final class MappingAnalyzer {
     }
   }
 
+  /**
+   * {@code directSerializationEligibleFormats} carries the verdict that {@code directSerialization}
+   * merely describes, so rewording the description cannot change what the report decides. It is a set
+   * of formats rather than a flag because eligibility differs between {@code nt} and {@code nq}.
+   */
   public record ViewAnalysis(String triplesMapName, String sourceId, int fieldCount, int pomCount, JoinInfo joins,
       AnnotationInfo annotations, DecompositionInfo decomposition, String dedupStrategy, boolean inProcessDbCompatible,
-      String recommendedEvaluator, List<String> joinParentSourceIds, String directSerialization) {
+      String recommendedEvaluator, List<String> joinParentSourceIds, String directSerialization,
+      List<String> directSerializationEligibleFormats) {
   }
 
   public record JoinInfo(int leftJoinCount, int innerJoinCount, boolean hasCrossSourceJoins) {
@@ -302,7 +309,8 @@ public final class MappingAnalyzer {
       var tmName = tm.getResourceName();
       var directSerialization = describeDirectSerialization(mappings);
       views.add(new ViewAnalysis(tmName, sourceId, fieldCount, pomCount, joins, annotations, decomposition,
-          dedupStrategy, inProcessDbCompatible, recommendedEvaluator, joinParentSourceIds, directSerialization));
+          dedupStrategy, inProcessDbCompatible, recommendedEvaluator, joinParentSourceIds,
+          directSerialization.description(), directSerialization.eligibleFormats()));
     }
     return List.copyOf(views);
   }
@@ -317,7 +325,7 @@ public final class MappingAnalyzer {
    * compiled view and falls back where it does not hold. So this can say yes and the run still not
    * take it — never the other way round.
    */
-  private static String describeDirectSerialization(List<ResolvedMapping> mappings) {
+  private static DirectSerializationVerdict describeDirectSerialization(List<ResolvedMapping> mappings) {
     var planner = DirectSerializationPlanner.create();
     var eligibleFormats = new ArrayList<String>();
     var reasons = new LinkedHashSet<String>();
@@ -339,18 +347,34 @@ public final class MappingAnalyzer {
     }
 
     if (eligibleFormats.isEmpty()) {
-      return "no — %s".formatted(String.join(", ", reasons));
+      return new DirectSerializationVerdict(List.of(), "no — %s".formatted(String.join(", ", reasons)));
     }
-    return "eligible for %s (assuming plain string source columns)".formatted(String.join(", ", eligibleFormats));
+    return new DirectSerializationVerdict(List.copyOf(eligibleFormats),
+        "eligible for %s (assuming plain string source columns)".formatted(String.join(", ", eligibleFormats)));
+  }
+
+  /**
+   * {@code eligibleFormats} is per output format because eligibility is: a named graph map is
+   * eligible for {@code nq} and not for {@code nt}, and a report that collapsed the two would say
+   * eligible for a run that falls back every time.
+   */
+  private record DirectSerializationVerdict(List<String> eligibleFormats, String description) {
   }
 
   /**
    * {@code FUNCTION_VALUED_TERM_MAP} reads as an internal identifier in a report meant for a user.
    */
-  private static String humanReadable(IneligibilityReason reason) {
+  public static String humanReadable(IneligibilityReason reason) {
     return reason.name()
         .toLowerCase(Locale.ROOT)
         .replace('_', ' ');
+  }
+
+  /**
+   * As {@link #humanReadable(IneligibilityReason)}, keeping the detail that names the construct.
+   */
+  public static String humanReadable(Ineligibility ineligibility) {
+    return "%s: %s".formatted(humanReadable(ineligibility.reason()), ineligibility.detail());
   }
 
   private static DirectPlanRequest directPlanRequest(ResolvedMapping mapping, OutputFormat format) {

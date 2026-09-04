@@ -187,7 +187,7 @@ Usage:  map [-hVPvS] [-F=<outputRdfFormat>] [-o=<outputPath>]
                                back once the data is seen: on
                                a value a guard rejects, or a source column that
                                is not a plain string.
-                               Every fallback is silent; run with -v to see
+                               Every fallback is silent; run with -vv to see
                                which one it was.
                              off: Always produce output through the mapping
                                engine. Logs nothing about the
@@ -308,17 +308,18 @@ guard rejects, or on a source column that turns out not to be a plain string. Bo
 construction: they cost a slower run, never different output.
 
 Falling back is silent and costs only speed — the output is identical either way, which the build
-asserts by running both paths over the same fixtures and comparing the RDF and the line counts. Run
-with `-v` to see, per run, which path was taken and why. `--direct-serialization=off` forces the
-mapping engine and is the escape hatch if the two paths ever disagree; it logs nothing, since the
-path was not on offer.
+asserts by running both paths over the same fixtures and comparing the RDF and the line counts. `-v`
+reports which path was taken; `-vv` adds why, since the reasons log at DEBUG.
+`--direct-serialization=off` forces the mapping engine and is the escape hatch if the two paths ever
+disagree; it logs nothing, since the path was not on offer.
 
 The restriction exists because RML requires the *canonical lexical form* of a literal whose value
 comes from a typed column, and SQL cannot generally produce it. A column of plain strings has no such
 form to canonicalize, which is what makes the CSV shapes eligible.
 
 **JVM requirement for the mapping engine.** The mapping engine reads the in-process database through
-Arrow, which needs `java.nio` opened on Java 17+. The executable jar carries `Add-Opens:
+Arrow, which needs `java.nio` opened on a module-system JVM — every JVM the CLI runs on, since it
+requires JDK 21 or newer. The executable jar carries `Add-Opens:
 java.base/java.nio` in its manifest, so `java -jar carml-jar-X.jar …` needs nothing extra, and the
 Docker image sets it via `JAVA_TOOL_OPTIONS`. A launcher that bypasses the manifest — running from a
 classpath with `-cp` rather than `-jar` — must pass

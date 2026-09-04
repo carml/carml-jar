@@ -124,6 +124,11 @@
             </dependency>
             <dependency>
                 <groupId>io.carml</groupId>
+                <artifactId>carml-commons</artifactId>
+                <version>${carml.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.carml</groupId>
                 <artifactId>carml-engine</artifactId>
                 <version>${carml.version}</version>
             </dependency>
@@ -155,6 +160,11 @@
             <dependency>
                 <groupId>io.carml</groupId>
                 <artifactId>carml-logical-view-join-duckdb</artifactId>
+                <version>${carml.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.carml</groupId>
+                <artifactId>carml-model</artifactId>
                 <version>${carml.version}</version>
             </dependency>
             <dependency>

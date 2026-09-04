@@ -103,6 +103,31 @@ class PlanReporterTest {
           .filter(line -> line.contains("Direct serialization:"))
           .count()).isEqualTo(1);
     }
+
+    @Test
+    void report_namesTheIneligibleView_regardlessOfHowTheDescriptionIsWorded() {
+      var analysis = analysisWithViews(view("TM1", "1", "in-process-db"), ineligibleView("TM2", "1", "in-process-db"));
+
+      var output = report(analysis);
+
+      assertThat(output).as("the all-or-nothing summary must follow the verdict, not the wording")
+          .contains("Direct serialization (nt): not taken — TM2 ineligible (all-or-nothing)")
+          .contains("Direct serialization (nq): not taken — TM2 ineligible (all-or-nothing)");
+    }
+
+    /**
+     * A named graph map is eligible for {@code nq} and not for {@code nt}. Reported as one verdict
+     * across both formats, this view read "eligible" while every {@code -F nt} run fell back.
+     */
+    @Test
+    void report_namesTheView_forTheFormatItIsIneligibleFor() {
+      var analysis = analysisWithViews(view("TM1", "1", "in-process-db"), nquadsOnlyView("TM2", "1"));
+
+      var output = report(analysis);
+
+      assertThat(output).contains("Direct serialization (nt): not taken — TM2 ineligible (all-or-nothing)")
+          .doesNotContain("Direct serialization (nq): not taken");
+    }
   }
 
   @Nested
@@ -219,14 +244,29 @@ class PlanReporterTest {
 
   private static ViewAnalysis view(String name, String sourceId, String evaluator) {
     return new ViewAnalysis(name, sourceId, 5, 3, NO_JOINS, NO_ANNOTATIONS, NO_DECOMPOSITION, "none", true, evaluator,
-        List.of(), DIRECT_SERIALIZATION);
+        List.of(), DIRECT_SERIALIZATION, List.of("nt", "nq"));
+  }
+
+  /**
+   * The description deliberately does not start with "no": the verdict is the format set, not the
+   * prose.
+   */
+  private static ViewAnalysis ineligibleView(String name, String sourceId, String evaluator) {
+    return new ViewAnalysis(name, sourceId, 5, 3, NO_JOINS, NO_ANNOTATIONS, NO_DECOMPOSITION, "none", true, evaluator,
+        List.of(), "ineligible — function valued term map", List.of());
+  }
+
+  /** Eligible for N-Quads only, the shape a named graph map produces. */
+  private static ViewAnalysis nquadsOnlyView(String name, String sourceId) {
+    return new ViewAnalysis(name, sourceId, 5, 3, NO_JOINS, NO_ANNOTATIONS, NO_DECOMPOSITION, "none", true,
+        "in-process-db", List.of(), "eligible for nq (assuming plain string source columns)", List.of("nq"));
   }
 
   private static ViewAnalysis viewWithJoins(String name, String sourceId, String evaluator, int leftJoins,
       int innerJoins) {
     var joins = new JoinInfo(leftJoins, innerJoins, false);
     return new ViewAnalysis(name, sourceId, 5, 3, joins, NO_ANNOTATIONS, NO_DECOMPOSITION, "none", true, evaluator,
-        List.of(), DIRECT_SERIALIZATION);
+        List.of(), DIRECT_SERIALIZATION, List.of("nt", "nq"));
   }
 
   private static String report(MappingAnalysis analysis) {
