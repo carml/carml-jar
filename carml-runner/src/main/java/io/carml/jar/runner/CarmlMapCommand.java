@@ -267,7 +267,8 @@ public class CarmlMapCommand implements Callable<Integer> {
         var rmlMapper = prepareMapper(mapping, duckDbFactory, metricsObserver, null);
         long nrOfStatements =
             useBytesPipeline() ? handleByteOutput(rmlMapper, duckDbFactory != null) : handleOutput(map(rmlMapper));
-        LOG.info("Generated {} statements.", nrOfStatements);
+        // A negative count means the database wrote the file without saying how many rows.
+        LOG.info("Generated {} statements.", nrOfStatements < 0 ? "an unreported number of" : nrOfStatements);
       } else {
         // Observed- and written- counts are logged inside runRoutedMapping where the router state
         // is in scope — the distinction matters because mergeable statements (rdf:List /
