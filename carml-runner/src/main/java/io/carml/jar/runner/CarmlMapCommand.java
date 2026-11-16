@@ -6,6 +6,7 @@ import static picocli.CommandLine.ExitCode.OK;
 import static picocli.CommandLine.ExitCode.USAGE;
 
 import io.carml.engine.LoggingObserver;
+import io.carml.engine.RmlMapper;
 import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.engine.target.FileTargetWriter;
 import io.carml.engine.target.StreamTargetWriter;
@@ -133,8 +134,8 @@ public class CarmlMapCommand implements Callable<Integer> {
   @Option(names = {"-E", "--evaluator"}, defaultValue = "auto", order = OptionOrder.EVALUATOR_ORDER,
       converter = EvaluatorMode.Converter.class,
       description = {"Logical view evaluator mode.",
-          "auto: Select best evaluator per view via ServiceLoader (default).",
-          "reactive: Force reactive evaluator for all views.",
+          "auto: Use the in-process database for every view it can evaluate, and the",
+          "  reactive evaluator for the rest (default).", "reactive: Force reactive evaluator for all views.",
           "in-process-db: Force in-process database evaluator for all views."})
   private EvaluatorMode evaluatorMode;
 
@@ -146,7 +147,7 @@ public class CarmlMapCommand implements Callable<Integer> {
           "For the reactive evaluator: routes joins through an in-process-DB join executor that",
           "switches from in-memory probe to SQL HASH JOIN once parent rows exceed",
           "--reactive-spill-threshold, with intermediates spilled to the system temp directory.",
-          "In Docker, mount a volume to /carml-spill for database and spill files:",
+          "In Docker, mount a volume to /carml-spill for the in-process database's temporary files:",
           "  docker run -v /tmp/carml-spill:/carml-spill carml map --spill-to-disk -m mapping.ttl"})
   private boolean spillToDisk;
 
@@ -189,12 +190,13 @@ public class CarmlMapCommand implements Callable<Integer> {
   @Option(names = {"--direct-serialization"}, defaultValue = "auto", order = OptionOrder.DIRECT_SERIALIZATION_ORDER,
       converter = DirectSerializationOption.Converter.class,
       description = {"Whether the in-process database may write the output itself.",
-          "auto: Do so when the whole mapping qualifies (default). All six must hold:",
+          "auto: Do so when the whole mapping qualifies (default). All seven must hold:",
           "  (1) an output file (-o), (2) nt/nq output, not pretty, (3) no --limit,",
-          "  (4) no logical targets, (5) --dedup other than full, (6) an evaluator mode",
-          "  that permits the in-process DB. The mapping itself must also be expressible",
-          "  in SQL, and even then the run can still fall back once the data is seen: on",
-          "  a value a guard rejects, or a source column that is not a plain string.",
+          "  (4) no logical targets, (5) no view that needs deduplication, which rules out",
+          "  --dedup full and, for views without a key, --dedup view, (6) an evaluator mode",
+          "  that permits the in-process DB, (7) no --strict. The mapping itself must also",
+          "  be expressible in SQL, and even then the run can still fall back once the data",
+          "  is seen: on a value a guard rejects, or a source column that is not a plain string.",
           "  Every fallback is silent; run with -vv to see which one it was.",
           "off: Always produce output through the mapping engine. Logs nothing about the",
           "  path not taken, since it was not on offer."})
@@ -467,8 +469,9 @@ public class CarmlMapCommand implements Callable<Integer> {
     LongConsumer lineCountSink = lineCount == null ? lines -> {
     } : lineCount::add;
 
-    var bytes = "nq".equals(format) ? rmlMapper.mapToNQuadsBytes(Map.of(), Set.of(), lineCountSink)
-        : rmlMapper.mapToNTriplesBytes(Map.of(), Set.of(), lineCountSink);
+    var stdin = Map.of(RmlMapper.DEFAULT_STREAM_NAME, System.in);
+    var bytes = "nq".equals(format) ? rmlMapper.mapToNQuadsBytes(stdin, Set.of(), lineCountSink)
+        : rmlMapper.mapToNTriplesBytes(stdin, Set.of(), lineCountSink);
 
     var limitedBytes = limit.map(bytes::take)
         .orElse(bytes);
@@ -549,6 +552,9 @@ public class CarmlMapCommand implements Callable<Integer> {
     }
     if (dedup == DedupOption.full) {
       return Optional.of("--dedup full is set");
+    }
+    if (strict) {
+      return Optional.of("--strict is set, and only the mapping engine checks references");
     }
     return Optional.empty();
   }

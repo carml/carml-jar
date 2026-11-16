@@ -42,6 +42,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import picocli.CommandLine;
 import reactor.core.publisher.Flux;
 
@@ -162,6 +164,24 @@ class CarmlMapCommandDirectSerializationTest {
       """;
 
   private static final String TYPED_JSON = "{\"people\":[{\"id\":1.5},{\"id\":2.5}]}";
+
+  private static final String STDIN_MAPPING = """
+      @prefix rml: <http://w3id.org/rml/> .
+      @prefix carml: <http://carml.taxonic.com/carml/> .
+      @prefix ex: <http://example.org/> .
+
+      ex:PersonMapping a rml:TriplesMap ;
+        rml:logicalSource [
+          rml:source [ a carml:Stream ] ;
+          rml:referenceFormulation rml:JSONPath ;
+          rml:iterator "$.people[*]" ] ;
+        rml:subjectMap [ rml:template "http://example.org/person/{$.id}" ] ;
+        rml:predicateObjectMap [
+          rml:predicate ex:kind ;
+          rml:objectMap [ rml:constant "a person" ] ] .
+      """;
+
+  private static final String STDIN_JSON = "{\"people\":[{\"id\":\"7\"}]}";
 
   @TempDir
   Path tempDir;
@@ -417,6 +437,61 @@ class CarmlMapCommandDirectSerializationTest {
         .contains(CarmlMapCommand.DIRECT_SERIALIZATION_NOT_TAKEN)
         .contains("Direct serialization not taken (run options): --dedup full is set");
     assertThat(Files.readString(output, StandardCharsets.UTF_8)).contains("http://example.org/person/1");
+  }
+
+  @Test
+  @DisplayName("--strict needs the mapping engine to check references, so the path is not attempted")
+  void mapCommand_usesTheEngine_whenStrictIsSet() throws Exception {
+    var mapping = writeMapping("eligible.rml.ttl", ELIGIBLE_MAPPING);
+    var output = tempDir.resolve("strict.nt");
+
+    var exitCode = commandLine.execute("map", "-m", mapping.toString(), "-rsl", tempDir.toString(), "-o",
+        output.toString(), "--strict");
+
+    assertThat(exitCode).isZero();
+    assertThat(appender.messages()).doesNotContain(CarmlMapCommand.DIRECT_SERIALIZATION_USED)
+        .contains("Direct serialization not taken (run options): "
+            + "--strict is set, and only the mapping engine checks references");
+    assertThat(Files.readString(output, StandardCharsets.UTF_8)).contains("http://example.org/person/1");
+  }
+
+  @Test
+  @DisplayName("--strict fails a run in which a reference never produces a value")
+  void mapCommand_failsInStrictMode_whenAReferenceNeverHasAValue() throws Exception {
+    var mapping = writeMapping("missing.rml.ttl", ELIGIBLE_MAPPING.replace("\"name\"", "\"nmae\""));
+    var output = tempDir.resolve("missing.nt");
+
+    var lenientExit = commandLine.execute("map", "-m", mapping.toString(), "-rsl", tempDir.toString(), "-o",
+        output.toString(), "-E", "reactive");
+    var strictExit = commandLine.execute("map", "-m", mapping.toString(), "-rsl", tempDir.toString(), "-o",
+        output.toString(), "-E", "reactive", "--strict");
+
+    assertThat(lenientExit).isZero();
+    assertThat(strictExit).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"nq", "nt"})
+  @DisplayName("standard input is the unnamed stream on the byte pipeline too")
+  void mapCommand_readsStandardInput(String outputFormat) throws Exception {
+    var mapping = writeMapping("stdin.rml.ttl", STDIN_MAPPING);
+    var captured = new ByteArrayOutputStream();
+    var originalIn = System.in;
+    var originalOut = System.out;
+
+    int exitCode;
+    try (var input = new ByteArrayInputStream(STDIN_JSON.getBytes(StandardCharsets.UTF_8));
+        var replacement = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
+      System.setIn(input);
+      System.setOut(replacement);
+      exitCode = commandLine.execute("map", "-m", mapping.toString(), "-of", outputFormat);
+    } finally {
+      System.setIn(originalIn);
+      System.setOut(originalOut);
+    }
+
+    assertThat(exitCode).isZero();
+    assertThat(captured.toString(StandardCharsets.UTF_8)).contains("http://example.org/person/7");
   }
 
   // --- Helpers ---

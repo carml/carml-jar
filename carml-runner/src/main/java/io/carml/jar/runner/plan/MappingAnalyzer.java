@@ -9,6 +9,7 @@ import io.carml.logicalview.directserialization.FieldKind;
 import io.carml.logicalview.directserialization.Ineligibility;
 import io.carml.logicalview.directserialization.IneligibilityReason;
 import io.carml.logicalview.directserialization.OutputFormat;
+import io.carml.logicalview.duckdb.DuckDbLogicalViewEvaluatorFactory;
 import io.carml.model.DatabaseSource;
 import io.carml.model.Field;
 import io.carml.model.FilePath;
@@ -568,6 +569,7 @@ public final class MappingAnalyzer {
 
   private static boolean isFileBasedSource(LogicalSource logicalSource) {
     var source = logicalSource.getSource();
-    return source instanceof FilePath || source instanceof FileSource;
+    return (source instanceof FilePath || source instanceof FileSource)
+        && DuckDbLogicalViewEvaluatorFactory.readsAsDeclared(logicalSource);
   }
 }
