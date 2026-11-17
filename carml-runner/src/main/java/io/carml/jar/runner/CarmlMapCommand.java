@@ -62,6 +62,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
@@ -660,15 +661,21 @@ public class CarmlMapCommand implements Callable<Integer> {
   private long outputRdf(Flux<Statement> statements, String rdfFormat, Map<String, String> namespaces,
       OutputStream outputStream, boolean pretty) {
     // The serializer SPI signals an unknown output format with IllegalArgumentException; convert it
-    // to a clean CLI error rather than leaking a stack trace.
+    // to a clean CLI error rather than leaking a stack trace. A mapping failure can be of the same
+    // type, so only an exception that did not come through the statements is a format error.
+    var mappingFailure = new AtomicReference<Throwable>();
+    var trackedStatements = statements.doOnError(mappingFailure::set);
     try {
       if (outputHandler.isFormatStreamable(rdfFormat, pretty)) {
-        return outputHandler.outputStreaming(statements.publishOn(Schedulers.boundedElastic()), rdfFormat, namespaces,
-            outputStream);
+        return outputHandler.outputStreaming(trackedStatements.publishOn(Schedulers.boundedElastic()), rdfFormat,
+            namespaces, outputStream);
       } else {
-        return outputHandler.outputPretty(statements, rdfFormat, namespaces, outputStream);
+        return outputHandler.outputPretty(trackedStatements, rdfFormat, namespaces, outputStream);
       }
     } catch (IllegalArgumentException e) {
+      if (mappingFailure.get() != null) {
+        throw e;
+      }
       throw new CarmlJarException("Unsupported output format '%s'.".formatted(rdfFormat));
     }
   }

@@ -68,4 +68,21 @@ class CarmlPlanCommandTest {
         .as("the no-TriplesMaps diagnostic must be reported on stderr")
         .contains("No TriplesMaps found in the mapping file(s).");
   }
+
+  @Test
+  void givenJsonSource_whenPlanRun_thenDirectSerializationIsReportedAsNotTaken() {
+    // The same mapping shape over CSV is eligible. A JSON value can carry a datatype of its own,
+    // which only shows per value, so a run over JSON never takes the direct path.
+    var jsonExit = commandLine.execute("plan", "-m", getStringForPath(TEST_PATH, "json-source.rml.ttl"));
+    var jsonReport = outContent.toString(StandardCharsets.UTF_8);
+    outContent.reset();
+    var csvExit = commandLine.execute("plan", "-m", getStringForPath(TEST_PATH, "csv-source.rml.ttl"));
+    var csvReport = outContent.toString(StandardCharsets.UTF_8);
+
+    assertThat(jsonExit).isZero();
+    assertThat(jsonReport).contains("Direct serialization: no")
+        .doesNotContain("Direct serialization: eligible");
+    assertThat(csvExit).isZero();
+    assertThat(csvReport).contains("Direct serialization: eligible for nt, nq");
+  }
 }

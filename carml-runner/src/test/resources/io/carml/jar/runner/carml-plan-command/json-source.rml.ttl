@@ -1,0 +1,12 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix ex: <http://example.com/ns#> .
+
+<#Orders> a rml:TriplesMap ;
+  rml:logicalSource [ a rml:LogicalSource ;
+      rml:source [ a rml:RelativePathSource ; rml:path "orders.json" ] ;
+      rml:referenceFormulation rml:JSONPath ;
+      rml:iterator "$.orders[*]" ] ;
+  rml:subjectMap [ rml:template "http://example.com/order/{$.id}" ] ;
+  rml:predicateObjectMap [
+      rml:predicate ex:customer ;
+      rml:objectMap [ rml:reference "$.customer" ] ] .

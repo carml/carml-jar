@@ -308,7 +308,7 @@ public final class MappingAnalyzer {
       var joinParentSourceIds = collectJoinParentSourceIds(effectiveView, sourceMap);
 
       var tmName = tm.getResourceName();
-      var directSerialization = describeDirectSerialization(mappings);
+      var directSerialization = describeDirectSerialization(mappings, refIri);
       views.add(new ViewAnalysis(tmName, sourceId, fieldCount, pomCount, joins, annotations, decomposition,
           dedupStrategy, inProcessDbCompatible, recommendedEvaluator, joinParentSourceIds,
           directSerialization.description(), directSerialization.eligibleFormats()));
@@ -321,12 +321,19 @@ public final class MappingAnalyzer {
    * format.
    *
    * <p>
-   * A mapping-shape verdict only. The plan command opens no data source, so the field types are
-   * assumed to be the plain string columns a CSV source yields; a run re-checks that against the
-   * compiled view and falls back where it does not hold. So this can say yes and the run still not
-   * take it — never the other way round.
+   * A mapping-shape verdict only, except that a JSON source is never eligible. The plan command opens
+   * no data source, so the field types are assumed to be the plain string columns a CSV source
+   * yields; a run re-checks that against the compiled view and falls back where it does not hold. So
+   * this can say yes and the run still not take it — never the other way round.
    */
-  private static DirectSerializationVerdict describeDirectSerialization(List<ResolvedMapping> mappings) {
+  private static DirectSerializationVerdict describeDirectSerialization(List<ResolvedMapping> mappings,
+      Resource refIri) {
+    if (refIri != null && JSON_FORMULATIONS.contains(refIri)) {
+      // A JSON value has a datatype of its own, which the in-process database only knows per value.
+      return new DirectSerializationVerdict(List.of(),
+          "no — JSON values can carry a datatype, so the mapping engine writes them");
+    }
+
     var planner = DirectSerializationPlanner.create();
     var eligibleFormats = new ArrayList<String>();
     var reasons = new LinkedHashSet<String>();

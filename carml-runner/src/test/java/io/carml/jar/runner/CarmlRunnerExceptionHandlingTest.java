@@ -192,6 +192,24 @@ class CarmlRunnerExceptionHandlingTest {
   }
 
   @Test
+  void execute_mappingFailsWithIllegalArgument_isNotReportedAsUnsupportedFormat(@TempDir Path emptySourceDir) {
+    var validMapping = getTestSourcePath(Paths.get("carml-plan-command")).resolve("csv-source.rml.ttl")
+        .toString();
+
+    // The source directory holds no data, so the mapping itself fails. The in-process database,
+    // which takes a CSV source, reports a missing file as an IllegalArgumentException: the type the
+    // serializer uses for an unknown format.
+    int exit =
+        CarmlRunner.execute(new String[] {"map", "-m", validMapping, "-rsl", emptySourceDir.toString(), "-of", "ttl"},
+            new SubscribingOutputHandler(), rdfFormats);
+
+    var err = errCapture.toString(StandardCharsets.UTF_8);
+    assertThat(exit).isEqualTo(1);
+    assertThat(err).contains("Source file not found")
+        .doesNotContain("Unsupported output format");
+  }
+
+  @Test
   void execute_missingRequiredMappingOption_returnsUsageWithoutTrace() {
     int exit = CarmlRunner.execute(new String[] {"map"}, outputHandler, rdfFormats);
 
@@ -372,6 +390,32 @@ class CarmlRunnerExceptionHandlingTest {
    * write methods throw so the failure fires regardless of which branch {@code outputRdf} selects
    * (streaming for the default non-pretty path, pretty otherwise).
    */
+  private static final class SubscribingOutputHandler implements OutputHandler {
+
+    @Override
+    public long outputPretty(@NonNull Flux<Statement> statementFlux, @NonNull String rdfFormat,
+        @NonNull Map<String, String> namespaces, @NonNull OutputStream outputStream) {
+      return count(statementFlux);
+    }
+
+    @Override
+    public long outputStreaming(@NonNull Flux<Statement> statementFlux, @NonNull String rdfFormat,
+        @NonNull Map<String, String> namespaces, @NonNull OutputStream outputStream) {
+      return count(statementFlux);
+    }
+
+    @Override
+    public boolean isFormatStreamable(@NonNull String rdfFormat, boolean pretty) {
+      return true;
+    }
+
+    private static long count(Flux<Statement> statementFlux) {
+      var count = statementFlux.count()
+          .block();
+      return count == null ? 0 : count;
+    }
+  }
+
   private static final class SerializerRejectingOutputHandler implements OutputHandler {
 
     @Override
