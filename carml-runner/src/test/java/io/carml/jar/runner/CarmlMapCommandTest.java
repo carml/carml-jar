@@ -224,6 +224,43 @@ class CarmlMapCommandTest {
   }
 
   @Test
+  void givenMappingCallingGrelFunctionAndItsDescription_whenMapCommandRun_thenFunctionIsExecuted() {
+    // Given
+    var functionsPath = getTestSourcePath(Paths.get("carml-map-command-functions"));
+    var mapping = getStringForPath(functionsPath, "mapping.rml.ttl");
+    var functionDescriptions = getStringForPath(functionsPath, "functions.ttl");
+    var output = new StringBuilder();
+    var collectingOutputHandler = new TestOutputHandler() {
+      @Override
+      public long outputStreamingBytes(@NonNull Flux<byte[]> byteFlux, @NonNull OutputStream outputStream,
+          LongSupplier reportedLineCount) {
+        byteFlux.map(bytes -> new String(bytes, StandardCharsets.UTF_8))
+            .doOnNext(output::append)
+            .blockLast();
+        return 1;
+      }
+    };
+    var prefixMapper = new DefaultNamespacePrefixMapper(new ObjectMapper(), new YAMLMapper());
+    var mapCommand = new CarmlMapCommand(new Rdf4jModelLoader(), collectingOutputHandler, prefixMapper, List.of());
+    var rdfFormats = RDFWriterRegistry.getInstance()
+        .getKeys()
+        .stream()
+        .map(RDFFormat::getDefaultFileExtension)
+        .collect(Collectors.toCollection(LinkedHashSet::new));
+    var localCommandLine = new CommandLine(new CarmlCommand(), createFactory(new OutputRdfFormats(rdfFormats)))
+        .setExecutionStrategy(LoggingOptions::executionStrategy)
+        .addSubcommand("map", mapCommand);
+    var args = new String[] {"map", "-m", mapping, "-F", "nt", "-E", "reactive", "-fd", functionDescriptions};
+
+    // When
+    int exitCode = localCommandLine.execute(args);
+
+    // Then
+    assertThat(exitCode).isZero();
+    assertThat(output.toString()).contains("<http://example.com/venus> <http://xmlns.com/foaf/0.1/name> \"VENUS\"");
+  }
+
+  @Test
   void givenIncorrectPrefixMapping_whenMapCommandRun_thenExitWithUsageCode() throws Exception {
     // Given
     var mapping = getStringForPath(TEST_PATH, "mapping", "mapping.rml.ttl");
