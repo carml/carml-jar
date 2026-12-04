@@ -46,10 +46,10 @@
 #   transfers). For reactive-only workloads, ZGC may improve throughput under high
 #   GC pressure. Override via JAVA_TOOL_OPTIONS:
 #
-#   docker run -e JAVA_TOOL_OPTIONS="--add-opens=java.base/java.nio=ALL-UNNAMED -XX:+UseZGC -XX:+ZGenerational" \
+#   docker run -e JAVA_TOOL_OPTIONS="--add-opens=java.base/java.nio=ALL-UNNAMED -XX:+UseZGC" \
 #     -v /path/to/data:/data carml map -E reactive -m /data/mapping.ttl -F nt
 
-FROM ghcr.io/graalvm/jdk-community:21
+FROM ghcr.io/graalvm/jdk-community:25
 
 # Install minimal utilities
 RUN microdnf install -y findutils && microdnf clean all
@@ -73,8 +73,8 @@ ARG TARGETARCH
 ARG NATIVE_DIR=carml-app/carml-app-rdf4j/target/native
 COPY ${NATIVE_DIR}/libduckdb_java.so_linux_${TARGETARCH} /app/
 
-# Arrow memory access requires --add-opens for Java 17+
-ENV JAVA_TOOL_OPTIONS="--add-opens=java.base/java.nio=ALL-UNNAMED"
+# Arrow memory access needs --add-opens. The second flag stops the Java 24+ warning for Arrow's use of Unsafe.
+ENV JAVA_TOOL_OPTIONS="--add-opens=java.base/java.nio=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow"
 
 # Spill-to-disk directory for the in-process database file and intermediate spill files.
 # The in-process DB's temp_directory is set to this path when --spill-to-disk is used.

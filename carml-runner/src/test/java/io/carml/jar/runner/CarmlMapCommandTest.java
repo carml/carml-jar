@@ -1,6 +1,5 @@
 package io.carml.jar.runner;
 
-import static com.github.stefanbirkner.systemlambda.SystemLambda.catchSystemExit;
 import static io.carml.jar.runner.TestApplication.getStringForPath;
 import static io.carml.jar.runner.TestApplication.getTestSourcePath;
 import static io.carml.jar.runner.format.RdfFormat.ttl;
@@ -233,10 +232,7 @@ class CarmlMapCommandTest {
         new String[] {"map", "-m", mapping, "-rsl", relativeSourceLocation, "-pm", relativeSourceLocation, "-p", "foo"};
 
     // When
-    var exitCode = catchSystemExit(() -> {
-      int result = commandLine.execute(args);
-      System.exit(result);
-    });
+    var exitCode = commandLine.execute(args);
 
     // Then
     assertThat(exitCode).isEqualTo(USAGE);
