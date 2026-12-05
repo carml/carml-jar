@@ -4,11 +4,9 @@ import java.nio.file.Path;
 import java.util.Optional;
 import lombok.Getter;
 import org.eclipse.rdf4j.model.IRI;
-import org.springframework.stereotype.Component;
 import picocli.CommandLine.Option;
 
 @Getter
-@Component
 public class OutputOptions {
 
   @Option(names = {"-F", "-of", "--outformat"}, completionCandidates = OutputRdfFormats.class, defaultValue = "nq",
@@ -28,7 +26,7 @@ public class OutputOptions {
 
   @Option(names = {"-b", "--base-iri"}, order = OptionOrder.BASE_IRI_ORDER, converter = IriConverter.class,
       description = {"Base IRI to use to expand relative IRIs in the generated output.",
-          "If not specified the default `http://example.com/base/` is used."})
+          "If not specified the default `http://example.org/` is used."})
   private Optional<IRI> baseIri;
 
   @Option(names = {"-l", "--limit"}, order = OptionOrder.LIMIT_ORDER,

@@ -1,8 +1,7 @@
 package io.carml.jar.runner.option;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,7 @@ class IriConverterTest {
     var exception = assertThrows(Exception.class, () -> new IriConverter().convert(iriString));
 
     // Then
-    assertThat(exception.getMessage(), is("`foo.bar/` is not a valid IRI"));
+    assertThat(exception.getMessage()).isEqualTo("`foo.bar/` is not a valid IRI");
   }
 
   @Test
@@ -30,6 +29,6 @@ class IriConverterTest {
     var iri = new IriConverter().convert(iriString);
 
     // Then
-    assertThat(iri, is(iri("https://foo.bar/")));
+    assertThat(iri).isEqualTo(iri("https://foo.bar/"));
   }
 }

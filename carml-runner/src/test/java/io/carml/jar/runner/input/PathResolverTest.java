@@ -1,9 +1,7 @@
 package io.carml.jar.runner.input;
 
 import static io.carml.jar.runner.TestApplication.getTestSourcePath;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.jar.runner.CarmlJarException;
@@ -26,7 +24,7 @@ class PathResolverTest {
     var paths = FilePathResolver.resolveFilePaths(inputPaths);
 
     // Then
-    assertThat(paths, is(List.of(inputPath)));
+    assertThat(paths).isEqualTo(List.of(inputPath));
   }
 
   @Test
@@ -42,7 +40,7 @@ class PathResolverTest {
     var file11 = TEST_PATH.resolve(Paths.get("dir-1", "file-1-1"));
     var file21 = TEST_PATH.resolve(Paths.get("dir-2", "file-2-1"));
 
-    assertThat(paths, containsInAnyOrder(file111, file11, file21));
+    assertThat(paths).containsExactlyInAnyOrder(file111, file11, file21);
   }
 
   @Test
@@ -55,7 +53,7 @@ class PathResolverTest {
     var carmlJarException = assertThrows(CarmlJarException.class, () -> FilePathResolver.resolveFilePaths(inputPaths));
 
     // Then
-    assertThat(carmlJarException.getMessage(),
-        is(String.format("Exception occurred while reading path %s", nonExistentPath)));
+    assertThat(carmlJarException.getMessage())
+        .isEqualTo(String.format("Exception occurred while reading path %s", nonExistentPath));
   }
 }

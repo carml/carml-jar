@@ -1,14 +1,16 @@
 package io.carml.jar.app;
 
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.context.annotation.ComponentScan;
+import io.carml.jar.runner.CarmlRunner;
+import io.carml.jar.runner.option.JenaOutputRdfFormatProvider;
+import io.carml.jar.runner.output.JenaOutputHandler;
 
-@SpringBootApplication
-@ComponentScan("io.carml.jar")
 public class CarmlJarJenaApplication {
 
   public static void main(String... args) {
-    System.exit(SpringApplication.exit(SpringApplication.run(CarmlJarJenaApplication.class, args)));
+    System.setProperty("org.jooq.no-logo", "true");
+    System.setProperty("org.jooq.no-tips", "true");
+    var outputHandler = new JenaOutputHandler();
+    var rdfFormats = JenaOutputRdfFormatProvider.rdfFormats();
+    System.exit(CarmlRunner.execute(args, outputHandler, rdfFormats));
   }
 }

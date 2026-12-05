@@ -2,8 +2,7 @@ package io.carml.jar.runner.format;
 
 import static io.carml.jar.runner.format.JenaLangs.determineLang;
 import static io.carml.jar.runner.format.JenaLangs.supportsGraphs;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.jar.runner.CarmlJarException;
@@ -30,7 +29,7 @@ class JenaLangsTest {
     var lang = determineLang(rdfFormat);
 
     // Then
-    assertThat(lang, is(expectedLang));
+    assertThat(lang).isEqualTo(expectedLang);
   }
 
   @Test
@@ -42,7 +41,7 @@ class JenaLangsTest {
     var carmlJarException = assertThrows(CarmlJarException.class, () -> determineLang(unsupportedRdfFormat));
 
     // Then
-    assertThat(carmlJarException.getMessage(), is("Unsupported RDF Format reference specified: 'foo'."));
+    assertThat(carmlJarException.getMessage()).isEqualTo("Unsupported RDF Format reference specified: 'foo'.");
   }
 
   static Stream<Arguments> langSupportsGraphsArgs() {
@@ -59,6 +58,6 @@ class JenaLangsTest {
     var supportsGraphs = supportsGraphs(lang);
 
     // Then
-    assertThat(supportsGraphs, is(expectedSupportsGraphs));
+    assertThat(supportsGraphs).isEqualTo(expectedSupportsGraphs);
   }
 }

@@ -1,0 +1,4 @@
+# Intentionally malformed Turtle: the triple below has no object and no terminating period,
+# so the RDF parser raises a parse error. Used to exercise the wrapped-cause error path.
+@prefix ex: <http://example.org/> .
+ex:subject ex:predicate

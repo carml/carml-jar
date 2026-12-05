@@ -1,10 +1,7 @@
 package io.carml.jar.runner.prefix;
 
 import static io.carml.jar.runner.TestApplication.getTestSourcePath;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasEntry;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,7 +35,7 @@ class DefaultNamespacePrefixMapperTest {
     var namespaces = namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, prefixMappings);
 
     // Then
-    assertThat(namespaces.isEmpty(), is(true));
+    assertThat(namespaces).isEmpty();
   }
 
   @Test
@@ -50,9 +47,9 @@ class DefaultNamespacePrefixMapperTest {
     var namespaces = namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, List.of());
 
     // Then
-    assertThat(namespaces.size(), is(2));
-    assertThat(namespaces, hasEntry("skos", "http://www.w3.org/2004/02/skos/core#"));
-    assertThat(namespaces, hasEntry("foaf", "http://xmlns.com/foaf/0.1/"));
+    assertThat(namespaces).hasSize(2)
+        .containsEntry("skos", "http://www.w3.org/2004/02/skos/core#")
+        .containsEntry("foaf", "http://xmlns.com/foaf/0.1/");
   }
 
   @Test
@@ -64,10 +61,10 @@ class DefaultNamespacePrefixMapperTest {
     var namespaces = namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, List.of());
 
     // Then
-    assertThat(namespaces.size(), is(3));
-    assertThat(namespaces, hasEntry("skos", "http://www.w3.org/2004/02/skos/core#"));
-    assertThat(namespaces, hasEntry("foaf", "http://xmlns.com/foaf/0.1/"));
-    assertThat(namespaces, hasEntry("foo", "http://foo.org/"));
+    assertThat(namespaces).hasSize(3)
+        .containsEntry("skos", "http://www.w3.org/2004/02/skos/core#")
+        .containsEntry("foaf", "http://xmlns.com/foaf/0.1/")
+        .containsEntry("foo", "http://foo.org/");
   }
 
   @Test
@@ -81,9 +78,9 @@ class DefaultNamespacePrefixMapperTest {
     var namespaces = namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, prefixMappings);
 
     // Then
-    assertThat(namespaces.size(), is(2));
-    assertThat(namespaces, hasEntry("foo", "http://foo.org/"));
-    assertThat(namespaces, hasEntry("bar", "http://bar.org/"));
+    assertThat(namespaces).hasSize(2)
+        .containsEntry("foo", "http://foo.org/")
+        .containsEntry("bar", "http://bar.org/");
   }
 
   @Test
@@ -97,9 +94,9 @@ class DefaultNamespacePrefixMapperTest {
     var namespaces = namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, prefixMappings);
 
     // Then
-    assertThat(namespaces.size(), is(2));
-    assertThat(namespaces, hasEntry("bar", "http://bar.org/"));
-    assertThat(namespaces, hasEntry("baz", "http://baz.org/"));
+    assertThat(namespaces).hasSize(2)
+        .containsEntry("bar", "http://bar.org/")
+        .containsEntry("baz", "http://baz.org/");
   }
 
   @Test
@@ -112,10 +109,10 @@ class DefaultNamespacePrefixMapperTest {
     var namespaces = namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, prefixMappings);
 
     // Then
-    assertThat(namespaces.size(), is(3));
-    assertThat(namespaces, hasEntry("foo", "http://foo.org/"));
-    assertThat(namespaces, hasEntry("bar", "http://bar.org/"));
-    assertThat(namespaces, hasEntry("baz", "http://baz.org/"));
+    assertThat(namespaces).hasSize(3)
+        .containsEntry("foo", "http://foo.org/")
+        .containsEntry("bar", "http://bar.org/")
+        .containsEntry("baz", "http://baz.org/");
   }
 
   @Test
@@ -130,7 +127,7 @@ class DefaultNamespacePrefixMapperTest {
         () -> namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, prefixMappings));
 
     // Then
-    assertThat(prefixMappingException.getMessage(), startsWith("Could not determine prefix mapping file format for"));
+    assertThat(prefixMappingException.getMessage()).startsWith("Could not determine prefix mapping file format for");
   }
 
   @Test
@@ -145,6 +142,6 @@ class DefaultNamespacePrefixMapperTest {
         () -> namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, prefixMappings));
 
     // Then
-    assertThat(prefixMappingException.getMessage(), startsWith("Could not parse prefix mapping file"));
+    assertThat(prefixMappingException.getMessage()).startsWith("Could not parse prefix mapping file");
   }
 }
