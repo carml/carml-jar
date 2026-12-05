@@ -222,7 +222,7 @@ public class CarmlMapCommand implements Callable<Integer> {
 
   @Override
   public Integer call() {
-    long startNanos = System.nanoTime();
+    final long startNanos = System.nanoTime();
 
     try {
       namespaces = namespacePrefixMapper.getNamespacePrefixes(prefixDeclarations, prefixMappings);
