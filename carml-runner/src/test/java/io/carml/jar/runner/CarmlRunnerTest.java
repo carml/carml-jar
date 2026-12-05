@@ -1,6 +1,5 @@
 package io.carml.jar.runner;
 
-import static com.github.stefanbirkner.systemlambda.SystemLambda.catchSystemExit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -132,10 +131,7 @@ class CarmlRunnerTest {
     var args = argList.toArray(String[]::new);
 
     // When
-    var exitCode = catchSystemExit(() -> {
-      int result = commandLine.execute(args);
-      System.exit(result);
-    });
+    var exitCode = commandLine.execute(args);
 
     // Then
     org.assertj.core.api.Assertions.assertThat(exitCode)

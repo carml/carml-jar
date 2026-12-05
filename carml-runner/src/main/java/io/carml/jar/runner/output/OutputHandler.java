@@ -81,14 +81,15 @@ public interface OutputHandler {
    * N-Quads); both are written verbatim. This bypasses {@link Statement} object creation entirely for
    * maximum throughput.
    *
+   * <p>
+   * <b>Override the three-argument overload, not this one.</b> Production code calls only that one,
+   * so an implementation that overrides this method is silently bypassed rather than failing to
+   * compile — which has already happened once, to a test stub.
+   *
    * @param byteFlux The {@link Flux} of encoded byte arrays.
    * @param outputStream The {@link OutputStream}.
    * @return the number of triples/quads written (counted by line terminators, so correct whether the
    *         flux emits per-line or per-chunk).
-   *
-   * @implNote <b>Override the three-argument overload, not this one.</b> Production code calls only
-   *           that one, so an implementation that overrides this method is silently bypassed rather
-   *           than failing to compile — which has already happened once, to a test stub.
    */
   default long outputStreamingBytes(@NonNull Flux<byte[]> byteFlux, @NonNull OutputStream outputStream) {
     return outputStreamingBytes(byteFlux, outputStream, null);

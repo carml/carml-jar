@@ -5,10 +5,9 @@ import static io.carml.jar.runner.format.RdfFormat.ndjsonld;
 import static io.carml.jar.runner.format.RdfFormat.nq;
 import static io.carml.jar.runner.format.RdfFormat.nt;
 import static io.carml.jar.runner.format.RdfFormat.rj;
-import static io.carml.jar.runner.format.RdfFormat.trigs;
+import static io.carml.jar.runner.format.RdfFormat.trig;
 import static io.carml.jar.runner.format.RdfFormat.trix;
 import static io.carml.jar.runner.format.RdfFormat.ttl;
-import static io.carml.jar.runner.format.RdfFormat.ttls;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Statements.statement;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
@@ -176,10 +175,6 @@ class JenaOutputHandlerTest {
         Arguments.of("nq", true, true), //
         Arguments.of("trig", false, true), //
         Arguments.of("trig", true, false), //
-        Arguments.of("ttls", false, true), //
-        Arguments.of("ttls", true, false), //
-        Arguments.of("trigs", false, true), //
-        Arguments.of("trigs", true, false), //
         Arguments.of("ndjsonld", false, true), //
         Arguments.of("ndjsonld", true, false), //
         Arguments.of("brf", false, true), //
@@ -303,15 +298,14 @@ class JenaOutputHandlerTest {
     assertThat(output.toString()).contains("@prefix ex:");
   }
 
-  // ---- Extended CLI-alias round-trips (Task 7.10 regression guard: ttls, trigs, brf, trix) ----
+  // ---- Extended CLI-alias round-trips (Task 7.10 regression guard: trig, brf, trix) ----
 
   static Stream<Arguments> triplesAliasAndFormatArgs() {
     // For ndjsonld (Jena doesn't support it) the Rio fallback provider handles it. For rj
     // (RDFJSON) Jena supports PRETTY mode only and wins on priority; Rio could handle it too.
     // In both cases the handler output parses back to an isomorphic graph.
-    return Stream.of(Arguments.of(ttls.name(), RDFFormat.TURTLESTAR), Arguments.of(trix.name(), RDFFormat.TRIX),
-        Arguments.of(brf.name(), RDFFormat.BINARY), Arguments.of(ndjsonld.name(), RDFFormat.NDJSONLD),
-        Arguments.of(rj.name(), RDFFormat.RDFJSON));
+    return Stream.of(Arguments.of(trix.name(), RDFFormat.TRIX), Arguments.of(brf.name(), RDFFormat.BINARY),
+        Arguments.of(ndjsonld.name(), RDFFormat.NDJSONLD), Arguments.of(rj.name(), RDFFormat.RDFJSON));
   }
 
   @ParameterizedTest(name = "CLI alias {0} round-trips via JenaOutputHandler.outputPretty")
@@ -336,8 +330,8 @@ class JenaOutputHandlerTest {
   }
 
   @Test
-  void outputPretty_trigStarCliAlias_roundTripsIsomorphically() throws Exception {
-    // Given — TriG-star needs a quad (graph) to distinguish from Turtle-star.
+  void outputPretty_trigCliAlias_roundTripsIsomorphically() throws Exception {
+    // Given — TriG needs a quad (graph) to distinguish it from Turtle.
     var vf = SimpleValueFactory.getInstance();
     var s = vf.createIRI("http://example.org/s");
     var g = vf.createIRI("http://example.org/g");
@@ -345,25 +339,24 @@ class JenaOutputHandlerTest {
     var output = new ByteArrayOutputStream();
 
     // When
-    jenaOutputHandler.outputPretty(Flux.just(stmt), trigs.name(), Map.of("ex", "http://example.org/"),
+    jenaOutputHandler.outputPretty(Flux.just(stmt), trig.name(), Map.of("ex", "http://example.org/"),
         new PrintStream(output));
 
     // Then
     try (var in = new ByteArrayInputStream(output.toByteArray())) {
-      var parsed = Rio.parse(in, "", RDFFormat.TRIGSTAR);
+      var parsed = Rio.parse(in, "", RDFFormat.TRIG);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
       assertThat(Models.isomorphic(parsed, expected)).isTrue();
     }
   }
 
-  // ---- Streaming-mode CLI-alias round-trips (Task 7.10 regression guard: ttls, brf, trix) ----
+  // ---- Streaming-mode CLI-alias round-trips (Task 7.10 regression guard: brf, trix) ----
 
   static Stream<Arguments> streamingTriplesAliasAndFormatArgs() {
-    // For ttls/brf (Jena doesn't support STREAMING for these) Rio fallback handles it; for
+    // For brf (Jena does not support STREAMING for it) the Rio fallback handles it; for
     // trix the Jena provider supports STREAMING and wins on priority.
-    return Stream.of(Arguments.of(ttls.name(), RDFFormat.TURTLESTAR), Arguments.of(trix.name(), RDFFormat.TRIX),
-        Arguments.of(brf.name(), RDFFormat.BINARY));
+    return Stream.of(Arguments.of(trix.name(), RDFFormat.TRIX), Arguments.of(brf.name(), RDFFormat.BINARY));
   }
 
   @ParameterizedTest(name = "CLI alias {0} round-trips via JenaOutputHandler.outputStreaming")
@@ -390,8 +383,8 @@ class JenaOutputHandlerTest {
   }
 
   @Test
-  void outputStreaming_trigStarCliAlias_roundTripsIsomorphically() throws Exception {
-    // Given — TriG-star needs a quad (graph) to exercise the quad streaming path.
+  void outputStreaming_trigCliAlias_roundTripsIsomorphically() throws Exception {
+    // Given — TriG needs a quad (graph) to exercise the quad streaming path.
     var vf = SimpleValueFactory.getInstance();
     var s = vf.createIRI("http://example.org/s");
     var g = vf.createIRI("http://example.org/g");
@@ -399,12 +392,12 @@ class JenaOutputHandlerTest {
     var output = new ByteArrayOutputStream();
 
     // When
-    jenaOutputHandler.outputStreaming(Flux.just(stmt), trigs.name(), Map.of("ex", "http://example.org/"),
+    jenaOutputHandler.outputStreaming(Flux.just(stmt), trig.name(), Map.of("ex", "http://example.org/"),
         new PrintStream(output));
 
     // Then
     try (var in = new ByteArrayInputStream(output.toByteArray())) {
-      var parsed = Rio.parse(in, "", RDFFormat.TRIGSTAR);
+      var parsed = Rio.parse(in, "", RDFFormat.TRIG);
       var expected = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
       expected.add(stmt);
       assertThat(Models.isomorphic(parsed, expected)).isTrue();

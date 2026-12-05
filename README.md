@@ -22,9 +22,8 @@
 ## Introduction
 CARML jar is a CLI application for executing RML mappings with [CARML](https://github.com/carml/carml).
 
-CARML jar requires JDK 21 or newer: it is compiled for Java 21 and runs mappings on virtual threads.
-The [CARML core library](https://github.com/carml/carml) still publishes Java 17 bytecode, so library
-consumers embedding CARML on Java 17 are unaffected.
+CARML jar needs Java 25 or newer. It is compiled for Java 25 and runs mappings on virtual threads.
+The [CARML core library](https://github.com/carml/carml) also needs Java 25.
 
 This project produces two artifacts:
 * CARML jar RDF4J - which outputs RDF using [RDF4J](https://rdf4j.org/)
@@ -54,14 +53,12 @@ Execute an RML mapping.
   -f, --format=<mappingFileRdfFormat>
                              Mapping file RDF format:
                              ttl (text/turtle),
-                             ttls (application/x-turtlestar),
                              nt (application/n-triples),
                              nq (application/n-quads),
                              rdf (application/rdf+xml),
                              jsonld (application/ld+json),
                              ndjsonld (application/x-ld+ndjson),
                              trig (application/trig),
-                             trigs (application/x-trigstar),
                              n3 (text/n3),
                              trix (application/trix),
                              brf (application/x-binary-rdf),
@@ -72,7 +69,7 @@ Execute an RML mapping.
   -F, -of, --outformat=<outputRdfFormat>
                              Output RDF format. Default: nq.
                              Supported values are brf, jsonld, n3, ndjsonld,
-                               nq, nt, rdf, rj, trig, trigs, ttl, ttls, xml
+                               nq, nt, rdf, rj, trig, ttl, xml
   -o, --output=<outputPath>  Output file path.
                              If path is directory, will default to fileName
                                `output`.
@@ -328,7 +325,7 @@ form to canonicalize, which is what makes the CSV shapes eligible.
 
 **JVM requirement for the mapping engine.** The mapping engine reads the in-process database through
 Arrow, which needs `java.nio` opened on a module-system JVM — every JVM the CLI runs on, since it
-requires JDK 21 or newer. The executable jar carries `Add-Opens:
+requires JDK 25 or newer. The executable jar carries `Add-Opens:
 java.base/java.nio` in its manifest, so `java -jar carml-jar-X.jar …` needs nothing extra, and the
 Docker image sets it via `JAVA_TOOL_OPTIONS`. A launcher that bypasses the manifest — running from a
 classpath with `-cp` rather than `-jar` — must pass
@@ -408,7 +405,7 @@ carml plan -m mapping.ttl --source-iterations source-file-1.csv=12950390 --sourc
 
 The CARML jar RDF4J artifact writes its output with [RDF4J](https://rdf4j.org/).
 
-Output formats (`-of`): `brf`, `jsonld`, `n3`, `ndjsonld`, `nq`, `nt`, `rdf`, `rj`, `trig`, `trigs`, `ttl`, `ttls`, `xml`.
+Output formats (`-of`): `brf`, `jsonld`, `n3`, `ndjsonld`, `nq`, `nt`, `rdf`, `rj`, `trig`, `ttl`, `xml`.
 
 ## CARML jar Jena output
 
@@ -469,7 +466,7 @@ java -jar carml-jar-X.jar map -m mapping.ttl -rsl input -F nt --metrics myhost:9
 
 ## Building the project
 
-Requires JDK 21 or newer; enforced by the `maven-enforcer-plugin` (`requireJavaVersion [21,)`).
+Requires JDK 25 or newer; enforced by the `maven-enforcer-plugin` (`requireJavaVersion [25,)`).
 The project can be built by running:
 
 ```console
