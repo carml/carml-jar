@@ -3,10 +3,11 @@
 **A CLI for CARML**
 
 [![Build](https://github.com/carml/carml-jar/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/carml/carml-jar/actions/workflows/build.yml)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=carml_carml-jar&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=carml_carml-jar)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=carml_carml-jar&metric=coverage)](https://sonarcloud.io/summary/new_code?id=carml_carml-jar)
-[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=carml_carml-jar&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=carml_carml-jar)
-[![Code Smells](https://sonarcloud.io/api/project_badges/measure?project=carml_carml-jar&metric=code_smells)](https://sonarcloud.io/summary/new_code?id=carml_carml-jar)
+[![Release](https://img.shields.io/github/v/release/carml/carml-jar)](https://github.com/carml/carml-jar/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/carml/carml-jar)](https://github.com/carml/carml-jar/blob/main/LICENSE)
+[![Java 25+](https://img.shields.io/badge/Java-25%2B-blue)](https://carml.io/getting-started/cli/)
+[![Docs](https://img.shields.io/badge/docs-carml.io-blue)](https://carml.io/getting-started/cli/)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=carml_carml-jar&metric=alert_status)](https://sonarcloud.io/summary/overall?id=carml_carml-jar)
 
 ## Table of contents
 
