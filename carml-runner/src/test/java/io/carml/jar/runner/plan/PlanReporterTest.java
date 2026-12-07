@@ -27,6 +27,19 @@ class PlanReporterTest {
   class RecommendedCommand {
 
     @Test
+    void viewWithoutSource_reportsNoSource() {
+      var analysis = analysisWithViews(
+          new ViewAnalysis("TM1", MappingAnalyzer.NO_SOURCE, 0, 1, NO_JOINS, NO_ANNOTATIONS, NO_DECOMPOSITION, "none",
+              false, "reactive", List.of(), "no — the triples map has no logical source", List.of()));
+
+      var output = report(analysis);
+
+      assertThat(output).contains("Source: none")
+          .doesNotContain("Source: [")
+          .contains("Direct serialization (nt): not taken — TM1 ineligible");
+    }
+
+    @Test
     void allReactive_recommendsExplicitReactiveFlag() {
       var analysis = analysisWithViews(view("TM1", "1", "reactive"), view("TM2", "2", "reactive"));
 
