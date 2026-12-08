@@ -5,11 +5,13 @@
     <parent>
         <groupId>io.carml.jar</groupId>
         <artifactId>carml-output</artifactId>
-        <version>1.6.0-SNAPSHOT</version>
+        <version>1.5.0-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>carml-output-jena</artifactId>
+
+    <name>carml-output-jena</name>
 
     <dependencies>
         <dependency>
