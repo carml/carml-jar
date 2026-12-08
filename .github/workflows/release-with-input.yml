@@ -29,12 +29,21 @@ jobs:
           git config user.email "actions@github.com"
           git config user.name "GitHub Actions"
 
+      # prefix.cc is an outside service. If the download fails or the file is not a prefix map,
+      # the release uses the file that is in the repository.
       - name: Update to latest prefix.cc context
         run: |
-          wget -O carml-runner/src/main/resources/prefix/prefix.cc.context.json https://prefix.cc/context.json
-          git add carml-runner/src/main/resources/prefix/prefix.cc.context.json
-          git diff --staged --quiet || git commit -m "update prefix.cc context"
-          git push origin main
+          target=carml-runner/src/main/resources/prefix/prefix.cc.context.json
+          download="$RUNNER_TEMP/prefix.cc.context.json"
+          if wget --tries=2 --timeout=30 -O "$download" https://prefix.cc/context.json \
+              && jq -e 'type == "object" and length > 100 and all(.[]; type == "string")' "$download" > /dev/null; then
+            cp "$download" "$target"
+            git add "$target"
+            git diff --staged --quiet || git commit -m "update prefix.cc context"
+            git push origin main
+          else
+            echo "::warning::Could not get a valid prefix.cc context. The release uses the file in the repository."
+          fi
 
       - name: Cache local Maven repository
         uses: actions/cache@v6
