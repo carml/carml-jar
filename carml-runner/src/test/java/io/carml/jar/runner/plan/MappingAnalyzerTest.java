@@ -2,6 +2,12 @@ package io.carml.jar.runner.plan;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.carml.engine.MappingResolver;
+import io.carml.util.RmlMappingLoader;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.eclipse.rdf4j.rio.RDFFormat;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -160,6 +166,39 @@ class MappingAnalyzerTest {
 
     private static String recommend(boolean compatible, boolean hasJoins, Long estimatedRows, Long maxJoinRows) {
       return MappingAnalyzer.recommendEvaluator(compatible, hasJoins, estimatedRows, maxJoinRows);
+    }
+  }
+
+  @Nested
+  class TriplesMapWithoutLogicalSource {
+
+    @Test
+    void analyze_reportsNoSourceAndNoDirectSerialization() throws IOException {
+      var turtle = """
+          @prefix rml: <http://w3id.org/rml/> .
+          @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+          @prefix ex: <http://example.com/> .
+
+          ex:TriplesMap a rml:TriplesMap ;
+            rml:subjectMap [ rml:constant ex:Gaston ] ;
+            rml:predicateObjectMap [ rml:predicate rdfs:label ; rml:object "Gaston Lagaffe" ] .
+          """;
+
+      MappingAnalyzer.MappingAnalysis analysis;
+      try (var mappingStream = new ByteArrayInputStream(turtle.getBytes(StandardCharsets.UTF_8))) {
+        var triplesMaps = RmlMappingLoader.build()
+            .load(RDFFormat.TURTLE, mappingStream);
+        analysis = MappingAnalyzer.analyze(triplesMaps, MappingResolver.resolve(triplesMaps));
+      }
+
+      assertThat(analysis.sources()).isEmpty();
+      assertThat(analysis.views()).singleElement()
+          .satisfies(view -> {
+            assertThat(view.sourceId()).isEqualTo(MappingAnalyzer.NO_SOURCE);
+            assertThat(view.directSerializationEligibleFormats()).isEmpty();
+            assertThat(view.directSerialization()).isEqualTo("no — the triples map has no logical source");
+            assertThat(view.recommendedEvaluator()).isEqualTo("reactive");
+          });
     }
   }
 }

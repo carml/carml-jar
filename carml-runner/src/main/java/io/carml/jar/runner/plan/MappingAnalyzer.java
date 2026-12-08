@@ -116,6 +116,9 @@ public final class MappingAnalyzer {
 
   private static final String UNKNOWN = "unknown";
 
+  /** The source id of a triples map without a logical source. */
+  public static final String NO_SOURCE = "none";
+
   private static final Set<Resource> CSV_FORMULATIONS = Set.of(Rdf.Ql.Csv, Rdf.Rml.Csv);
 
   private static final Set<Resource> JSON_FORMULATIONS = Set.of(Rdf.Ql.JsonPath, Rdf.Rml.JsonPath);
@@ -273,9 +276,9 @@ public final class MappingAnalyzer {
 
       var ls = findLogicalSource(tm);
       var sourceAnalysis = ls != null ? sourceMap.get(ls) : null;
-      var sourceId = sourceAnalysis != null ? sourceAnalysis.id() : "?";
-
       var effectiveView = primary.getEffectiveView();
+      var hasSource = effectiveView.getViewOn() != null;
+      var sourceId = sourceId(sourceAnalysis, hasSource);
       var fieldCount = effectiveView.getFields()
           .size();
       var pomCount = tm.getPredicateObjectMaps()
@@ -308,12 +311,20 @@ public final class MappingAnalyzer {
       var joinParentSourceIds = collectJoinParentSourceIds(effectiveView, sourceMap);
 
       var tmName = tm.getResourceName();
-      var directSerialization = describeDirectSerialization(mappings, refIri);
+      var directSerialization = hasSource ? describeDirectSerialization(mappings, refIri)
+          : new DirectSerializationVerdict(List.of(), "no — the triples map has no logical source");
       views.add(new ViewAnalysis(tmName, sourceId, fieldCount, pomCount, joins, annotations, decomposition,
           dedupStrategy, inProcessDbCompatible, recommendedEvaluator, joinParentSourceIds,
           directSerialization.description(), directSerialization.eligibleFormats()));
     }
     return List.copyOf(views);
+  }
+
+  private static String sourceId(SourceAnalysis sourceAnalysis, boolean hasSource) {
+    if (sourceAnalysis != null) {
+      return sourceAnalysis.id();
+    }
+    return hasSource ? "?" : NO_SOURCE;
   }
 
   /**

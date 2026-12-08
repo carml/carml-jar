@@ -100,7 +100,11 @@ public final class PlanReporter {
   private void reportView(ViewAnalysis view) {
     out.println();
     out.printf("  %s%n", view.triplesMapName());
-    out.printf("    Source: [%s]%n", view.sourceId());
+    if (MappingAnalyzer.NO_SOURCE.equals(view.sourceId())) {
+      out.println("    Source: none");
+    } else {
+      out.printf("    Source: [%s]%n", view.sourceId());
+    }
     out.printf("    Fields: %d | POMs: %d | Joins: %s%n", view.fieldCount(), view.pomCount(),
         formatJoins(view.joins()));
     formatAnnotations(view.annotations());
