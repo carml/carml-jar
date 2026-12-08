@@ -11,6 +11,8 @@
 
     <artifactId>carml-app-jena</artifactId>
 
+    <name>carml-app-jena</name>
+
     <properties>
         <shade.mainClass>io.carml.jar.app.CarmlJarJenaApplication</shade.mainClass>
     </properties>

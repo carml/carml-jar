@@ -11,6 +11,8 @@
 
     <artifactId>carml-app-rdf4j</artifactId>
 
+    <name>carml-app-rdf4j</name>
+
     <properties>
         <shade.mainClass>io.carml.jar.app.CarmlJarRdf4jApplication</shade.mainClass>
     </properties>

@@ -10,6 +10,8 @@
     </parent>
 
     <artifactId>carml-app</artifactId>
+
+    <name>carml-app</name>
     <packaging>pom</packaging>
 
     <modules>

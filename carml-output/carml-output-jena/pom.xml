@@ -11,6 +11,8 @@
 
     <artifactId>carml-output-jena</artifactId>
 
+    <name>carml-output-jena</name>
+
     <dependencies>
         <dependency>
             <groupId>io.carml.jar</groupId>

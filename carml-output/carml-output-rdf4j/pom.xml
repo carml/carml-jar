@@ -11,6 +11,8 @@
 
     <artifactId>carml-output-rdf4j</artifactId>
 
+    <name>carml-output-rdf4j</name>
+
     <dependencies>
         <dependency>
             <groupId>io.carml.jar</groupId>

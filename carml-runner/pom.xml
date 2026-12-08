@@ -11,6 +11,8 @@
 
     <artifactId>carml-runner</artifactId>
 
+    <name>carml-runner</name>
+
     <dependencies>
         <dependency>
             <groupId>info.picocli</groupId>
