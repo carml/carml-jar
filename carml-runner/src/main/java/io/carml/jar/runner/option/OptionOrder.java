@@ -10,6 +10,8 @@ public final class OptionOrder {
 
   public static final int REL_SRC_LOC_ORDER = 30;
 
+  public static final int FUNCTION_DESCRIPTIONS_ORDER = 35;
+
   public static final int OUT_FORMAT_ORDER = 40;
 
   public static final int OUTPUT_ORDER = 50;

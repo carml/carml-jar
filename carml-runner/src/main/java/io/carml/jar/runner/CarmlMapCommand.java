@@ -48,6 +48,7 @@ import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -73,6 +74,7 @@ import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.util.ModelCollector;
 import org.eclipse.rdf4j.rio.RDFFormat;
+import org.eclipse.rdf4j.rio.Rio;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
@@ -130,6 +132,14 @@ public class CarmlMapCommand implements Callable<Integer> {
   @Option(names = {"-S", "--strict"}, order = OptionOrder.STRICT_ORDER, description = {"Enable strict mode.",
       "Raises an error if a reference expression never produces a value across all records of a logical source."})
   private boolean strict;
+
+  @SuppressWarnings("unused")
+  @Option(names = {"-fd", "--function-descriptions"}, split = ",", paramLabel = "<functionDescriptions>",
+      order = OptionOrder.FUNCTION_DESCRIPTIONS_ORDER,
+      description = {"FnO function description file(s) to register, in addition to the bundled ones.",
+          "The GREL (grel-functions-java) and IDLab (idlab-functions-java) implementations are",
+          "bundled; a file declares the functions (fno:Function, fno:Parameter) that mappings call."})
+  private List<Path> functionDescriptions = List.of();
 
   @SuppressWarnings("unused")
   @Option(names = {"-E", "--evaluator"}, defaultValue = "auto", order = OptionOrder.EVALUATOR_ORDER,
@@ -395,9 +405,43 @@ public class CarmlMapCommand implements Callable<Integer> {
       mapperBuilder.targetRouter(targetRouter);
     }
 
+    addFunctionDescriptions(mapperBuilder);
+
     rmlMapperConfigurers.forEach(rmlMapperConfigurer -> rmlMapperConfigurer.configureMapper(mapperBuilder));
 
     return mapperBuilder.build();
+  }
+
+  /**
+   * The Java mappings (FnO implementation descriptions) of the bundled function libraries, read from
+   * their jars on the classpath: GREL (grel-functions-java) and the IDLab functions
+   * (idlab-functions-java). The functions themselves (fno:Function, fno:Parameter) are declared in
+   * the files given with --function-descriptions.
+   */
+  static final List<String> BUNDLED_FUNCTION_DESCRIPTIONS =
+      List.of("/grel_java_mapping.ttl", "/fno/functions_idlab.ttl", "/fno/functions_idlab_classes_java_mapping.ttl");
+
+  private void addFunctionDescriptions(RdfRmlMapper.Builder mapperBuilder) {
+    for (var resource : BUNDLED_FUNCTION_DESCRIPTIONS) {
+      try (InputStream input = CarmlMapCommand.class.getResourceAsStream(resource)) {
+        if (input != null) {
+          LOG.debug("Registering bundled function descriptions {} ...", resource);
+          mapperBuilder.addFunctionDescriptions(input, RDFFormat.TURTLE);
+        }
+      } catch (IOException exception) {
+        throw new CarmlJarException(String.format("Could not read function descriptions %s", resource), exception);
+      }
+    }
+    for (var path : functionDescriptions) {
+      var format = Rio.getParserFormatForFileName(path.toString())
+          .orElse(RDFFormat.TURTLE);
+      LOG.info("Registering function descriptions {} ...", path);
+      try (InputStream input = Files.newInputStream(path)) {
+        mapperBuilder.addFunctionDescriptions(input, format);
+      } catch (IOException exception) {
+        throw new CarmlJarException(String.format("Could not read function descriptions %s", path), exception);
+      }
+    }
   }
 
   private Mapping loadMapping() {

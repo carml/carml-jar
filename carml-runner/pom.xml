@@ -35,6 +35,14 @@
             <artifactId>carml-engine</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.github.fnoio</groupId>
+            <artifactId>grel-functions-java</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>be.ugent.idlab.knows</groupId>
+            <artifactId>idlab-functions-java</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.carml</groupId>
             <artifactId>carml-logical-source-resolver-xpath</artifactId>
         </dependency>
