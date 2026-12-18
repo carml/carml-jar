@@ -50,7 +50,7 @@
         <reactor.version>3.9.0</reactor.version>
         <picocli.version>4.7.7</picocli.version>
         <log4j.version>2.26.1</log4j.version>
-        <jackson.version>2.23.0</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
         <junit-jupiter.version>6.1.3</junit-jupiter.version>
         <mockito.version>5.25.0</mockito.version>
         <assertj.version>3.27.7</assertj.version>
